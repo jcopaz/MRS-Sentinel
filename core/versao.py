@@ -1357,4 +1357,14 @@
 #     Descrição, Coordenação, Local, Pátio, Aberta em, Dias em aberto).
 # MINOR -- padrão de filtro.
 
-APP_VERSION = "17.11.0"
+# 17.12.0 (2026-12-04): malhas de dormentes da Engenharia na tela (pedido
+# do Julio) — Malha N = N inservíveis seguidos entre 2 bons; dormentes =
+# N × ocorrências (Σ bate com os 58.420 inservíveis da planilha de jun/2026).
+#   - 🛤️ Trecho: aba "Malhas ≥3" no painel da janela — M1..M10+ por
+#     equipamento, em dormentes ou ocorrências, com TOTAL, densidade/km e Excel.
+#   - 🎯 Travamento: "Cor por" ganha "Malhas ≥3/km"; ficha do equipamento
+#     mostra M1..M10+; quadro "Malhas por região" por SB ou ponto crítico.
+#   - Cálculo em core/malhas_dormentes.py (puro, sem Streamlit).
+# MINOR -- funcionalidade nova em telas existentes.
+
+APP_VERSION = "17.12.0"

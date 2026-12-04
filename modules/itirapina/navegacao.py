@@ -7,7 +7,8 @@
 # "Trecho inteiro" — por callback, antes do redesenho do slider.
 # Gráfico: velocidade × restrições, dormentes e defeitos (agregado por
 # equipamento; ≤ 5 km, cada defeito) — em cache por (base, janela).
-# Painel da janela: Restrições · Defeitos · Vagão · Equipamentos.
+# Painel da janela: Restrições · Defeitos · Vagão · Equipamentos · Malhas
+# (M1..M10+ por equipamento, em dormentes ou ocorrências).
 # Clique numa barra de dormentes → ficha do equipamento.
 # =============================================================================
 
@@ -18,7 +19,9 @@ from core.analise_trecho import (
     TRECHO_KM, cobertura_restricao, defeitos_por_equipamento, faixas_sb, perfil_trecho, restricoes_trecho,
 )
 from core.eventos_restricao import motivo_legivel
+from core.malhas_dormentes import tabela_malhas
 from core.exportacao import gerar_excel_bytes
+from modules.itirapina.malhas_view import tabela_malhas_ui
 from modules.itirapina.unifilar import fig_unifilar_trecho, lod_da_janela
 
 CHAVE = "itp_km"
@@ -133,8 +136,10 @@ def _painel(a, b, dados, rA, q, vag) -> None:
     sem = v[~v["coberto"]] if len(v) else v
     eq = _janela(q, a, b) if q is not None else pd.DataFrame()
     via = int((r["grupo"] == "Via").sum()) if len(r) else 0
+    mal = tabela_malhas(_janela(dados.get("dormentes"), a, b), ["equipamento_siv", "linha"])
+    n_crit = int(mal["occ_crit"].sum()) if len(mal) else 0
     t = st.tabs([f"Restrições ({len(r)})", f"Defeitos ({len(d)})", f"Vagão sem restrição ({len(sem)})",
-                 f"Equipamentos ({len(eq)})"])
+                 f"Equipamentos ({len(eq)})", f"Malhas ≥3 ({n_crit})"])
     with t[0]:
         if r.empty:
             st.caption("Sem restrição A nesta janela.")
@@ -187,6 +192,11 @@ def _painel(a, b, dados, rA, q, vag) -> None:
                                         "pct_exec": st.column_config.ProgressColumn(
                                             "Executado", format="%.0f%%", min_value=0, max_value=100),
                                         "ponto_critico": "Ponto"})
+    with t[4]:
+        st.caption("Equipamentos que tocam a janela, com a contagem do equipamento inteiro — a prospecção "
+                   "não diz em que km de dentro do equipamento cada malha cai.")
+        tabela_malhas_ui(mal, {"equipamento_siv": "Equipamento", "linha": "Linha"}, "nav_mal",
+                         f"malhas_km{a:.1f}-{b:.1f}.xlsx", altura=300)
 
 
 def render_unifilar(dados: dict, refs: dict, base_id: int) -> None:

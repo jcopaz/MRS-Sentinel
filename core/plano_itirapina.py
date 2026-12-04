@@ -268,18 +268,20 @@ def quadro_equipamentos(plano: pd.DataFrame, dorm: pd.DataFrame | None = None,
                         execucao: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     1 linha por (equipamento, linha) do plano com a situação atual: taxa e
-    inservíveis da base (prospecção), malhas ≥ 3, defeitos ativos/km,
+    inservíveis da base (prospecção), malhas 1..10 e ≥ 3 (total e /km), defeitos ativos/km,
     restrições A sobrepostas (via/ANTT), executado e % do travamento.
     """
     q = plano.copy()
     q["ext_km"] = (q["km_fim"] - q["km_inicio"]).abs()
     q["taxa_mz_pct"] = q["taxa_mz"] * 100
     if dorm is not None and not dorm.empty:
-        malhas = [c for c in (f"malha_{i}" for i in range(3, 11)) if c in dorm.columns]
-        g = dorm.assign(_m3=dorm[malhas].apply(pd.to_numeric, errors="coerce").sum(axis=1) if malhas else 0)
-        g = g.groupby(["equipamento_siv", "linha"]).agg(
+        malhas = [c for c in (f"malha_{i}" for i in range(1, 11)) if c in dorm.columns]
+        d = dorm.copy()
+        d[malhas] = d[malhas].apply(pd.to_numeric, errors="coerce").fillna(0)
+        d["_m3"] = d[[c for c in malhas if int(c.split("_")[1]) >= 3]].sum(axis=1)
+        g = d.groupby(["equipamento_siv", "linha"]).agg(
             inserv_atual=("qtd_inservivel", "sum"), prosp_atual=("total_prospectado", "sum"),
-            malhas_3=("_m3", "sum"))
+            malhas_3=("_m3", "sum"), **{c: (c, "sum") for c in malhas})
         q = q.join(g, on=["equipamento_siv", "linha"])
         q["taxa_pct"] = q["inserv_atual"] / q["prosp_atual"].replace(0, np.nan) * 100
     else:
@@ -293,6 +295,7 @@ def quadro_equipamentos(plano: pd.DataFrame, dorm: pd.DataFrame | None = None,
     else:
         q["defeitos"] = 0
     q["def_por_km"] = q["defeitos"] / q["ext_km"].replace(0, np.nan)
+    q["malhas_3_km"] = q["malhas_3"] / q["ext_km"].replace(0, np.nan)
     q["restr_via"], q["restr_antt"], q["restricoes"] = 0, 0, ""
     if rA is not None and not rA.empty:
         for i, r in q.iterrows():

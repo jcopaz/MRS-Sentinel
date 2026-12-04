@@ -3,8 +3,9 @@
 #
 # Enxuta: avanço (4 números) · mapa de calor por equipamento (LP em cima, LD
 # embaixo, paleta do slide) com pontos C/T e Top 10 · Top 10 curvas |
-# tangentes · ficha do equipamento por clique. Quadro (plano × base ×
-# defeitos × restrições × execução) em cache por base.
+# tangentes · ficha do equipamento por clique (com malhas M1..M10+) ·
+# malhas de dormentes por região (SB ou ponto crítico). Quadro (plano ×
+# base × defeitos × restrições × execução) em cache por base.
 # =============================================================================
 
 import numpy as np
@@ -14,8 +15,10 @@ import streamlit as st
 
 from core import cores_itirapina as cores
 from core.analise_trecho import TRECHO_KM, restricoes_trecho
+from core.malhas_dormentes import MALHAS, rotulo, tabela_malhas
 from core.plano_itirapina import DORM_POR_DIA, avanco_travamento, quadro_equipamentos, top_n
 from modules.itirapina.execucao import MSG_FASE2, carregar_execucao
+from modules.itirapina.malhas_view import tabela_malhas_ui
 
 CFG = {"displaylogo": False, "displayModeBar": False}
 # rótulo → (coluna, limiares, sufixo)
@@ -23,6 +26,8 @@ CORES_POR = {
     "Inservíveis": ("taxa_pct", cores.LIMIARES_SLIDE, "%"),
     "Travamento": ("dorm_travamento", (10.0, 30.0, 60.0, 100.0), " dorm."),
     "Executado": ("pct_exec", (0.0, 25.0, 50.0, 90.0), "%"),
+    # ocorrências de 3+ inservíveis seguidos por km (mediana do trecho ≈ 12, p90 ≈ 53)
+    "Malhas ≥3/km": ("malhas_3_km", (5.0, 15.0, 30.0, 50.0), "/km"),
 }
 CORES_EXEC = ("#cbd5e1", "#fde68a", "#fbbf24", "#86efac", "#15803d")
 
@@ -53,6 +58,10 @@ def _avanco(plano, e) -> None:
                 help=f"Travamento que falta ÷ {DORM_POR_DIA} dormentes/dia.")
 
 
+def _n0(v) -> str:
+    return "—" if v is None or v != v else f"{v:.0f}"
+
+
 def fig_mapa(f: pd.DataFrame, cor_por: str, pontos: pd.DataFrame | None, top: pd.DataFrame,
              km: tuple | None = None) -> go.Figure:
     col, lim, suf = CORES_POR[cor_por]
@@ -68,7 +77,8 @@ def fig_mapa(f: pd.DataFrame, cor_por: str, pontos: pd.DataFrame | None, top: pd
             customdata=np.stack([g["equipamento_siv"], g["linha"]], axis=1),
             hovertext=[f"<b>{r.equipamento_siv}</b> · {r.linha}<br>km {r.km_inicio:.1f}–{r.km_fim:.1f} · "
                        f"{r.taxa_pct:.0f}% inservíveis · travamento {r.dorm_travamento:.0f} · "
-                       f"executado {r.pct_exec:.0f}%" for r in g.itertuples()],
+                       f"executado {r.pct_exec:.0f}%<br>malhas ≥3: {_n0(r.malhas_3)} ({_n0(r.malhas_3_km)}/km)"
+                       for r in g.itertuples()],
             hovertemplate="%{hovertext}<extra></extra>", showlegend=False))
     if pontos is not None and len(pontos):
         for p in pontos[pontos["ponto"].astype(str).str.match(r"^[CT]\d+$")].itertuples():
@@ -134,6 +144,28 @@ def _ficha(q: pd.DataFrame, chave: tuple, dados: dict) -> None:
         k[2].metric("Executado", f"{r.pct_exec:.0f}%", f"{r.dias_equipe:.0f} dia(s) de equipe", delta_color="off")
         k[3].metric("Defeitos ativos", f"{r.defeitos:.0f}")
         st.caption(f"Restrições A: {r.restricoes or 'nenhuma'}")
+        m = [(n, getattr(r, f"malha_{n}", 0)) for n in MALHAS]
+        m = [(n, int(v)) for n, v in m if pd.notna(v) and v > 0]
+        if m:
+            st.caption("Malhas (ocorrências → dormentes): " + " · ".join(
+                f"{'**' if n >= 3 else ''}{rotulo(n)} {v} → {v * n}{'**' if n >= 3 else ''}" for n, v in m))
+
+
+def _malhas_regiao(dorm: pd.DataFrame | None, plano: pd.DataFrame, linha: str) -> None:
+    st.markdown("**Malhas de dormentes por região**")
+    if dorm is None or dorm.empty:
+        st.caption("Sem prospecção de dormentes na base.")
+        return
+    d = dorm if linha == "Ambas" else dorm[dorm["linha"] == linha]
+    por = st.segmented_control("Agrupar por", ["SB", "Ponto crítico"], default="SB", key="trv_mal_por") or "SB"
+    if por == "SB":
+        t, chaves = tabela_malhas(d, ["sb"]), {"sb": "SB"}
+    else:
+        pc = plano[["equipamento_siv", "linha", "ponto_critico"]].dropna(subset=["ponto_critico"])             .drop_duplicates(["equipamento_siv", "linha"])
+        t = tabela_malhas(d.merge(pc, on=["equipamento_siv", "linha"]), ["ponto_critico"])
+        chaves = {"ponto_critico": "Ponto"}
+    st.caption(f"Linha: {linha}. Densidade = por km de linha prospectada.")
+    tabela_malhas_ui(t, chaves, "trv_mal", f"malhas_por_{'sb' if por == 'SB' else 'ponto'}_{linha}.xlsx")
 
 
 def render_travamento(dados: dict, refs: dict, base_id: int) -> None:
@@ -171,3 +203,4 @@ def render_travamento(dados: dict, refs: dict, base_id: int) -> None:
     if st.session_state.get("trv_ficha"):
         _ficha(q, st.session_state["trv_ficha"], dados)
     _top10(q, top)
+    _malhas_regiao(dados.get("dormentes"), plano, linha)
