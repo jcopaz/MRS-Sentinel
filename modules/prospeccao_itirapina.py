@@ -13,7 +13,8 @@
 # Visões:
 #   🏁 One Page   — peça executiva 16:9 (modules/itirapina/onepage.py)
 #   🛤️ Trecho     — unifilar navegável por km + restrições, defeitos, Vagão e
-#                   equipamentos da janela (navegacao.py)
+#                   equipamentos da janela (navegacao.py); 📥 Guia de campo
+#                   (HTML km a km para uso offline)
 #   🎯 Travamento — avanço, mapa de calor, Top 10, ficha (travamento.py)
 #   📈 Evolução   — base A × B, mudanças de restrição, transit time (evolucao.py)
 #   📷 Inspeção   — galeria com mídias por link (inspecao.py)
@@ -63,7 +64,7 @@ def _visao(visao: str, bases, base, base_id: int, pode_upload: bool) -> None:
     if visao == "🏁 One Page":
         onepage.render_onepage(bases, base, refs)
     elif visao == "🛤️ Trecho":
-        navegacao.render_unifilar(dados, refs, base_id)
+        navegacao.render_unifilar(dados, refs, base_id, base["data_base"])
     elif visao == "🎯 Travamento":
         travamento.render_travamento(dados, refs, base_id)
     elif visao == "📈 Evolução":

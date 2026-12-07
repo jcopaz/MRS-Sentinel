@@ -125,7 +125,7 @@ def limpar_caches_trecho() -> None:
     carregar_base.clear()
     carregar_referencias.clear()
     from modules.itirapina import evolucao, navegacao, onepage, travamento
-    for f in (evolucao._foto, navegacao._figura, navegacao._vagao, onepage._montar, onepage._html,
+    for f in (evolucao._foto, navegacao._figura, navegacao._vagao, navegacao._guia, onepage._montar, onepage._html,
               travamento.quadro_cache):
         f.clear()
 

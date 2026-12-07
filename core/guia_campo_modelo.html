@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia de campo · Itirapina–Pederneiras</title>
+<!--
+  Guia de campo km a km — gerado pelo MRS Sentinel (core/guia_campo.py).
+  Arquivo único, sem biblioteca externa: abre sem internet. Os dados entram
+  em `D` (JSON) no fim da página.
+-->
+<style>
+:root{
+  --azul:#1e3a5f; --tinta:#0f172a; --cinza:#475569; --suave:#64748b; --linha:#e2e8f0; --fundo:#f1f5f9;
+  --via:#dc2626; --antt:#d97706; --ok:#16a34a; --curva:#1d4ed8; --tang:#0f766e;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--tinta);background:var(--fundo)}
+button,select,input{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.2;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1080px;margin:0 auto;padding:0 12px}
+
+/* topo fixo */
+header{position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;box-shadow:0 2px 6px rgba(15,23,42,.25)}
+header .wrap{padding-top:8px;padding-bottom:8px}
+.titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.titulo h1{font-size:1.05rem}
+.titulo small{color:#cbd5e1;font-size:.78rem}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.passo{display:flex;align-items:stretch;background:#fff;border-radius:8px;overflow:hidden;color:var(--tinta)}
+.passo button{border:0;background:#e2e8f0;width:44px;min-height:44px;font-size:1.2rem;cursor:pointer}
+.passo button:disabled{opacity:.35;cursor:default}
+.passo label{display:flex;align-items:center;gap:6px;padding:0 8px;font-weight:600}
+.passo input{width:5.2em;border:0;font-size:1.15rem;font-weight:700;text-align:center;padding:6px 0;background:transparent}
+.nav select{min-height:44px;border-radius:8px;border:0;padding:0 8px;background:#fff;color:var(--tinta);min-width:0;flex:1 1 150px;max-width:330px}
+:focus-visible{outline:3px solid #fbbf24;outline-offset:1px}
+
+/* abas */
+.abas{display:flex;gap:4px;margin:12px 0 0}
+.abas button{flex:1;border:1px solid var(--linha);border-bottom:0;background:#e2e8f0;padding:10px 6px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;color:var(--cinza)}
+.abas button[aria-selected=true]{background:#fff;color:var(--azul)}
+.painel{background:#fff;border:1px solid var(--linha);border-radius:0 0 10px 10px;padding:12px;margin-bottom:16px}
+
+/* mapa do trecho */
+.mapa{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:10px 12px;margin-top:12px}
+.mapa h2{font-size:.82rem;color:var(--suave);font-weight:600;margin-bottom:6px}
+.faixa{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:6px;margin:3px 0}
+.faixa>span{font-size:.72rem;color:var(--suave);line-height:1.1}
+.trilho{position:relative;height:16px;background:#f8fafc;border-radius:3px;overflow:hidden;cursor:pointer}
+.trilho.alto{height:22px}
+.trilho.solto{overflow:visible;background:transparent}
+.trilho.pat i:not(.rot){top:11px;border-radius:2px}
+.trilho.pat .rot{line-height:11px}
+.trilho i{position:absolute;top:0;bottom:0;display:block}
+.trilho .rot{position:absolute;top:0;font-size:.62rem;line-height:16px;color:var(--suave);transform:translateX(-50%);white-space:nowrap;font-style:normal}
+.trilho .marca{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:9px solid var(--curva);transform:translateX(-5px);top:3px;bottom:auto}
+.trilho .marca.t{border-top-color:var(--tang)}
+.cursor{position:absolute;top:-2px;bottom:-2px;border:2px solid var(--tinta);border-radius:3px;pointer-events:none;background:rgba(15,23,42,.08)}
+.legenda{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:.72rem;color:var(--suave)}
+.legenda b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+@media (max-width:560px){.faixa{grid-template-columns:1fr;gap:1px}.trilho .rot{display:none}}
+
+/* detalhe do km */
+.cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.cab h2{font-size:1.5rem;color:var(--azul)}
+.cab small{color:var(--suave)}
+.selos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.selo{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:600;background:#e2e8f0;color:var(--cinza);white-space:nowrap}
+.selo.via{background:#fee2e2;color:#991b1b} .selo.antt{background:#fef3c7;color:#92400e}
+.selo.curva{background:#dbeafe;color:#1e40af} .selo.tang{background:#ccfbf1;color:#115e59}
+.selo.pc{background:var(--azul);color:#fff} .selo.alerta{background:#991b1b;color:#fff}
+.cartoes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+@media (max-width:640px){.cartoes{grid-template-columns:repeat(2,1fr)}}
+.cartao{border:1px solid var(--linha);border-radius:8px;padding:8px 10px;background:#f8fafc}
+.cartao span{display:block;font-size:.72rem;color:var(--suave)}
+.cartao b{font-size:1.25rem;line-height:1.2}
+.cartao em{display:block;font-style:normal;font-size:.72rem;color:var(--cinza)}
+h3{font-size:.95rem;color:var(--azul);margin:18px 0 6px;padding-top:10px;border-top:1px solid var(--linha)}
+h3 small{font-weight:400;color:var(--suave)}
+.vazio{color:var(--suave);font-size:.85rem;margin:4px 0}
+.regua .trilho{cursor:default}
+.regua .eixo{position:relative;height:16px}
+.regua .eixo i{position:absolute;font-style:normal;font-size:.66rem;color:var(--suave);transform:translateX(-50%)}
+.regua .eixo i:first-child{transform:none}.regua .eixo i:last-child{transform:translateX(-100%)}
+.regua .grade{background-image:repeating-linear-gradient(90deg,rgba(100,116,139,.35) 0 1px,transparent 1px 10%)}
+.regua .tick{width:2px;margin-left:-1px;background:#334155;cursor:pointer;border:0;padding:0}
+.regua .tick.forte{background:var(--via);width:3px}
+.regua .bola{width:12px;height:12px;border-radius:50%;margin-left:-6px;top:5px;bottom:auto;border:2px solid #fff;cursor:pointer;padding:0}
+
+.rolagem{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--linha);vertical-align:top}
+th{font-size:.72rem;color:var(--suave);font-weight:600;white-space:nowrap;background:#f8fafc;position:sticky;top:0}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.ir{cursor:pointer} tr.ir:hover{background:#f1f5f9}
+tr.foco{background:#fef9c3}
+.cor{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chips button{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 11px;font-size:.8rem;cursor:pointer;min-height:34px}
+.chips button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff}
+.restr{border-left:5px solid var(--via);background:#fef2f2;border-radius:6px;padding:7px 10px;margin:6px 0}
+.restr.antt{border-color:var(--antt);background:#fffbeb}
+.restr b{font-size:1.02rem}
+.restr small{display:block;color:var(--cinza)}
+.insp{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.card{border:1px solid var(--linha);border-left:5px solid #cbd5e1;border-radius:8px;padding:8px 10px}
+.card.n3{border-left-color:var(--via)} .card.n2{border-left-color:#ea580c} .card.n1{border-left-color:#eab308}
+.card p{margin:4px 0;overflow-wrap:anywhere}
+.card small{display:block;color:var(--cinza)}
+.card a{display:inline-block;margin:4px 6px 0 0}
+a{color:#1d4ed8}
+details{border:1px solid var(--linha);border-radius:8px;margin:8px 0;background:#fff}
+summary{cursor:pointer;padding:10px 12px;font-weight:600;color:var(--azul)}
+details .rolagem{padding:0 8px 8px}
+footer{color:var(--suave);font-size:.74rem;padding:0 0 24px}
+[hidden]{display:none!important}
+@media print{
+  header,.mapa,.abas,.chips,#aba-pontos{display:none!important}
+  body{background:#fff;font-size:11px}
+  .painel{border:0;padding:0}
+  #aba-km{display:block!important}
+  .restr,.cartao,.card,.selo,.trilho i,.cor{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="titulo"><h1>Guia de campo · <span id="t-trecho"></span></h1><small id="t-base"></small></div>
+    <div class="nav">
+      <div class="passo">
+        <button id="b-ant" type="button" aria-label="km anterior">◀</button>
+        <label>km <input id="i-km" type="number" inputmode="numeric" step="1" aria-label="Ir para o km"></label>
+        <button id="b-prox" type="button" aria-label="próximo km">▶</button>
+      </div>
+      <select id="s-sb" aria-label="Ir para a SB"></select>
+      <select id="s-ir" aria-label="Ir para um ponto principal"></select>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="mapa" aria-label="Mapa do trecho">
+    <h2>Trecho inteiro — toque para ir ao km</h2>
+    <div id="mapa"></div>
+    <div class="legenda" id="legenda"></div>
+  </section>
+
+  <div class="abas" role="tablist">
+    <button type="button" role="tab" id="tab-km" aria-controls="aba-km" aria-selected="true">Km a km</button>
+    <button type="button" role="tab" id="tab-pontos" aria-controls="aba-pontos" aria-selected="false">Pontos principais</button>
+  </div>
+  <main class="painel">
+    <div id="aba-km" role="tabpanel" aria-labelledby="tab-km"></div>
+    <div id="aba-pontos" role="tabpanel" aria-labelledby="tab-pontos" hidden></div>
+  </main>
+  <footer id="rodape"></footer>
+</div>
+
+<script>
+"use strict";
+const D = /*__DADOS__*/null;
+
+// ---------- utilidades ----------
+const $ = s => document.querySelector(s);
+const nf = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString("pt-BR", {minimumFractionDigits: d, maximumFractionDigits: d});
+const km3 = v => nf(v, 3);
+function h(tag, attrs, ...filhos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const f of filhos.flat(3)) {
+    if (f == null || f === false) continue;
+    e.append(f.nodeType ? f : document.createTextNode(String(f)));
+  }
+  return e;
+}
+const lista = (...itens) => itens.flat(3).filter(x => x != null && x !== false);   // para append/replaceChildren
+const CORES_TAXA = ["#16a34a", "#a3e635", "#facc15", "#f97316", "#7f1d1d"], LIM_TAXA = [10, 20, 30, 40];
+const corTaxa = v => v == null ? "#e5e7eb" : CORES_TAXA[LIM_TAXA.findIndex(l => v <= l) < 0 ? 4 : LIM_TAXA.findIndex(l => v <= l)];
+const CORES_DEF = ["#f1f5f9", "#bfdbfe", "#60a5fa", "#2563eb", "#1e3a8a"];
+const COR_NIVEL = {3: "#dc2626", 2: "#ea580c", 1: "#eab308", 0: "#94a3b8"};
+const ROT_NIVEL = {3: "crítico", 2: "severo", 1: "ruim"};
+const antt = r => r.grupo === "ANTT";
+
+// ---------- índices ----------
+const KM_A = Math.floor(D.meta.km[0]), KM_B = Math.floor(D.meta.km[1] - 1e-9);
+const DEF_KM = {};                      // km inteiro → defeitos
+D.def.forEach((d, i) => { d.i = i; (DEF_KM[Math.floor(d[0])] ||= []).push(d); });
+const contDef = k => (DEF_KM[k] || []).length;
+const maxDef = Math.max(1, ...Object.values(DEF_KM).map(a => a.length));
+const corDef = n => n === 0 ? CORES_DEF[0] : CORES_DEF[Math.min(4, 1 + Math.floor(4 * (n - 1) / maxDef))];
+const noKm = (lista, k) => lista.filter(x => x.a < k + 1 && Math.max(x.b, x.a + 1e-6) > k);
+const sbsDoKm = (a, b) => D.sb.filter(s => s.a < b && s.b > a).map(s => s.sb).join(" / ");   // o km pode cruzar duas SBs
+// km a abrir para um segmento: o do início; se começa nos últimos 100 m e segue adiante, o km seguinte
+const kmDe = x => { const k = Math.floor(x.a); return k + 1 - x.a < 0.1 && x.b > k + 1 ? k + 1 : k; };
+const TOP_C = D.top.filter(t => t.tipo === "curva"), TOP_T = D.top.filter(t => t.tipo === "tangente");
+
+const E = {km: KM_A, grupo: null};
+
+// ---------- navegação ----------
+function irPara(km) {
+  E.km = Math.min(KM_B, Math.max(KM_A, Math.floor(Number(km))));
+  mostrarAba("km");
+  desenharKm();
+  try { history.replaceState(null, "", "#km=" + E.km); } catch (e) { /* arquivo local */ }
+}
+function mostrarAba(nome) {
+  for (const n of ["km", "pontos"]) {
+    $("#aba-" + n).hidden = n !== nome;
+    $("#tab-" + n).setAttribute("aria-selected", String(n === nome));
+  }
+}
+function montarNav() {
+  $("#t-trecho").textContent = D.meta.trecho;
+  $("#t-base").textContent = [D.meta.base && "base de " + D.meta.base, "gerado em " + D.meta.gerado].filter(Boolean).join(" · ");
+  const i = $("#i-km");
+  i.min = KM_A; i.max = KM_B;
+  i.addEventListener("change", () => { if (i.value !== "") irPara(i.value); });
+  $("#b-ant").addEventListener("click", () => irPara(E.km - 1));
+  $("#b-prox").addEventListener("click", () => irPara(E.km + 1));
+  const sb = $("#s-sb");
+  sb.append(h("option", {value: ""}, "SB…"));
+  D.sb.forEach(s => sb.append(h("option", {value: s.a}, `${s.sb} · km ${nf(s.a, 1)}–${nf(s.b, 1)}`)));
+  sb.addEventListener("change", () => { if (sb.value !== "") irPara(sb.value); });
+  const ir = $("#s-ir");
+  ir.append(h("option", {value: ""}, "Ir para ponto principal…"));
+  const grupo = (rot, itens, texto) => {
+    if (!itens.length) return;
+    const g = h("optgroup", {label: rot});
+    itens.forEach(x => g.append(h("option", {value: kmDe(x)}, texto(x))));
+    ir.append(g);
+  };
+  grupo("Top 10 curvas", TOP_C, t => `${t.r} · km ${km3(t.a)} · ${nf(t.trav)} dorm.`);
+  grupo("Top 10 tangentes", TOP_T, t => `${t.r} · km ${km3(t.a)} · ${nf(t.trav)} dorm.`);
+  grupo("Restrições ANTT", D.restr.filter(antt), r => `km ${nf(r.a, 1)} · ${nf(r.vel)} km/h · ${r.motivo}`);
+  grupo("Restrições de via", D.restr.filter(r => !antt(r)), r => `km ${nf(r.a, 1)} · ${nf(r.vel)} km/h · ${r.motivo}`);
+  grupo("Pontos críticos", D.pontos, p => `${p.p} · km ${nf(p.a, 1)}–${nf(p.b, 1)}`);
+  grupo("Pátios", D.pat.filter(p => p.b >= D.meta.km[0]), p => `${p.c} · ${p.n}`);
+  ir.addEventListener("change", () => { if (ir.value !== "") irPara(ir.value); });
+  $("#tab-km").addEventListener("click", () => mostrarAba("km"));
+  $("#tab-pontos").addEventListener("click", () => mostrarAba("pontos"));
+  document.addEventListener("keydown", ev => {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+    if (ev.key === "ArrowLeft") irPara(E.km - 1);
+    if (ev.key === "ArrowRight") irPara(E.km + 1);
+  });
+}
+
+// ---------- mapa do trecho ----------
+const pm = x => (Math.min(KM_B + 1, Math.max(KM_A, x)) - KM_A) / (KM_B + 1 - KM_A) * 100;   // km → %
+const bloco = (a, b, cor, titulo, min = 0.35) =>
+  h("i", {style: `left:${pm(a)}%;width:${Math.max(min, pm(b) - pm(a))}%;background:${cor}`, title: titulo});
+function faixaMapa(rot, filhos, classe) {
+  const t = h("div", {class: "trilho " + (classe || "")}, filhos);
+  t.addEventListener("click", ev => {
+    const r = t.getBoundingClientRect();
+    irPara(KM_A + (ev.clientX - r.left) / r.width * (KM_B + 1 - KM_A));
+  });
+  return h("div", {class: "faixa"}, h("span", {}, rot), t);
+}
+function desenharMapa() {
+  const kms = []; for (let k = KM_A; k <= KM_B; k++) kms.push(k);
+  const m = $("#mapa");
+  m.append(
+    faixaMapa("Pátios", D.pat.filter(p => p.b >= D.meta.km[0]).flatMap(p => [
+      bloco(p.a, p.b, "#94a3b8", `${p.c} · ${p.n}`),
+      h("i", {class: "rot", style: `left:${pm((Math.max(p.a, KM_A) + p.b) / 2)}%`}, p.c)]), "solto pat"),
+    faixaMapa("Top 10", D.top.map(t => h("i", {class: "marca" + (t.tipo === "curva" ? "" : " t"), style: `left:${pm((t.a + t.b) / 2)}%`,
+      title: `Top ${t.r} · km ${km3(t.a)}`})), "solto"),
+    faixaMapa("Restrições", D.restr.map(r => bloco(r.a, r.b, antt(r) ? "var(--antt)" : "var(--via)",
+      `km ${nf(r.a, 1)}–${nf(r.b, 1)} · ${nf(r.vel)} km/h · ${r.motivo}`, 0.5))),
+    faixaMapa("Dormentes LP", D.eq.filter(e => e.l === "LP").map(e => bloco(e.a, e.b, corTaxa(e.taxa),
+      `${e.e} · ${nf(e.taxa)}% inservíveis`, 0))),
+    faixaMapa("Defeitos/km", kms.map(k => bloco(k, k + 1, corDef(contDef(k)), `km ${k}: ${contDef(k)} defeitos`, 0))),
+  );
+  m.querySelectorAll(".trilho").forEach(t => t.append(h("div", {class: "cursor"})));
+  const q = n => Math.max(1, Math.round(maxDef * n / 4));
+  $("#legenda").append(
+    h("span", {}, h("b", {style: "background:var(--via)"}), "restrição de via"),
+    h("span", {}, h("b", {style: "background:var(--antt)"}), "restrição ANTT"),
+    h("span", {}, "▼ ", h("span", {style: "color:var(--curva)"}, "Top 10 curva"), " · ",
+      h("span", {style: "color:var(--tang)"}, "Top 10 tangente")),
+    h("span", {}, "Dormentes inservíveis: ", ["≤10%", "10–20", "20–30", "30–40", ">40%"].map((t, i) =>
+      h("span", {style: "margin-right:6px"}, h("b", {style: `background:${CORES_TAXA[i]}`}), t))),
+    h("span", {}, "Defeitos por km: ", [`0`, `até ${q(1)}`, `até ${q(2)}`, `até ${q(3)}`, `até ${maxDef}`].map((t, i) =>
+      h("span", {style: "margin-right:6px"}, h("b", {style: `background:${CORES_DEF[i]}`}), t))),
+  );
+}
+function moverCursor() {
+  document.querySelectorAll("#mapa .cursor").forEach(c => {
+    c.style.left = `calc(${pm(E.km)}% - 2px)`; c.style.width = `calc(${pm(E.km + 1) - pm(E.km)}% + 4px)`;
+  });
+}
+
+// ---------- detalhe do km ----------
+const pk = (x, k) => Math.min(100, Math.max(0, (x - k) * 100));      // posição dentro do km → %
+const faixaKm = (rot, filhos, classe) =>
+  h("div", {class: "faixa"}, h("span", {}, rot), h("div", {class: "trilho alto grade " + (classe || "")}, filhos));
+function focar(id) {
+  let tr = document.getElementById(id);
+  if (!tr && E.grupo) { E.grupo = null; desenharKm(true); tr = document.getElementById(id); }   // linha escondida pelo filtro
+  if (!tr) return;
+  document.querySelectorAll("tr.foco,.card.foco").forEach(x => x.classList.remove("foco"));
+  tr.classList.add("foco");
+  tr.scrollIntoView({block: "center", behavior: "smooth"});
+}
+function selosDoKm(k, restr, eqs) {
+  const s = [];
+  const pat = D.pat.filter(p => p.a < k + 1 && p.b > k);
+  pat.forEach(p => s.push(h("span", {class: "selo"}, `Pátio ${p.c} · ${p.n}`)));
+  D.pontos.filter(p => p.a < k + 1 && p.b > k).forEach(p => s.push(h("span", {class: "selo pc"}, `Ponto crítico ${p.p}`)));
+  eqs.filter(e => e.top).forEach(e => s.push(h("span", {class: "selo " + (e.top[0] === "C" ? "curva" : "tang")},
+    `Top 10 ${e.top[0] === "C" ? "curvas" : "tangentes"} · ${e.top}`)));
+  restr.forEach(r => s.push(h("span", {class: "selo " + (antt(r) ? "antt" : "via")},
+    `${antt(r) ? "ANTT" : "Via"} ${nf(r.vel)} km/h`)));
+  return s;
+}
+function reguaKm(k, restr, eqs, defs, insp) {
+  const seg = (x, k0, cor, titulo) =>
+    h("i", {style: `left:${pk(x.a, k0)}%;width:${Math.max(0.8, pk(x.b, k0) - pk(x.a, k0))}%;background:${cor}`, title: titulo});
+  const linhas = [
+    faixaKm("Restrições", restr.map(r => seg(r, k, antt(r) ? "var(--antt)" : "var(--via)",
+      `km ${km3(r.a)}–${km3(r.b)} · ${nf(r.vel)} km/h · ${r.motivo}`))),
+    faixaKm("Dormentes LP", eqs.filter(e => e.l === "LP").map(e => seg(e, k, corTaxa(e.taxa), `${e.e} · ${nf(e.taxa)}%`))),
+  ];
+  if (eqs.some(e => e.l !== "LP"))
+    linhas.push(faixaKm("Dormentes LD", eqs.filter(e => e.l !== "LP").map(e => seg(e, k, corTaxa(e.taxa), `${e.e} · ${nf(e.taxa)}%`))));
+  linhas.push(faixaKm("Defeitos", defs.map(d => h("button", {type: "button", class: "tick" + (d[9] ? " forte" : ""),
+    style: `position:absolute;top:0;bottom:0;left:${pk(d[0], k)}%`, title: `km ${km3(d[0])} · ${d[1] || ""}`,
+    "aria-label": `Defeito no km ${km3(d[0])}`, onclick: () => focar("d" + d.i)}))));
+  if (insp.length)
+    linhas.push(faixaKm("Inspeção", insp.map(x => h("button", {type: "button", class: "bola",
+      style: `position:absolute;left:${pk(x.km, k)}%;background:${COR_NIVEL[x.nivel] || COR_NIVEL[0]}`,
+      title: `km ${km3(x.km)} · ${x.tema || ""}`, "aria-label": `Inspeção no km ${km3(x.km)}`, onclick: () => focar("i" + x.i)}))));
+  const eixo = h("div", {class: "faixa"}, h("span", {}, ""), h("div", {class: "eixo"},
+    [0, 0.2, 0.4, 0.6, 0.8, 1].map(f => h("i", {style: `left:${f * 100}%`}, nf(k + f, 1)))));
+  return h("div", {class: "regua"}, linhas, eixo);
+}
+function tabela(cab, linhas) {
+  return h("div", {class: "rolagem"}, h("table", {},
+    h("thead", {}, h("tr", {}, cab.map(c => h("th", {class: c.n ? "n" : null}, c.t)))),
+    h("tbody", {}, linhas)));
+}
+function secaoRestricoes(restr) {
+  if (!restr.length) return h("p", {class: "vazio"}, "Sem restrição A neste km.");
+  return restr.map(r => h("div", {class: "restr" + (antt(r) ? " antt" : "")},
+    h("b", {class: "num"}, `${nf(r.vel)} km/h`), ` · ${r.motivo} · ${antt(r) ? "ANTT / terceiros" : "via (Manutenção resolve)"}`,
+    h("small", {class: "num"}, `km ${km3(r.a)} a ${km3(r.b)}` + (r.linha ? ` · ${r.linha}` : "") + (r.cod ? ` · ${r.cod}` : ""))));
+}
+function secaoDormentes(eqs) {
+  if (!eqs.length) return h("p", {class: "vazio"}, "Sem prospecção de dormentes neste km.");
+  return tabela(
+    [{t: "Equipamento"}, {t: "Linha"}, {t: "km de", n: 1}, {t: "km até", n: 1}, {t: "Geometria"}, {t: "Inserv.", n: 1},
+     {t: "Qtd. inserv.", n: 1}, {t: "Malhas ≥3", n: 1}, {t: "Travamento", n: 1}, {t: "Executado", n: 1}, {t: "Marca"}],
+    eqs.map(e => h("tr", {},
+      h("td", {}, e.e), h("td", {}, e.l), h("td", {class: "n num"}, km3(e.a)), h("td", {class: "n num"}, km3(e.b)),
+      h("td", {}, e.geo === "Curva" && e.raio ? `Curva R ${nf(e.raio)} m` : (e.geo || "—")),
+      h("td", {class: "n num"}, h("span", {class: "cor", style: `background:${corTaxa(e.taxa)}`}), e.taxa == null ? "—" : nf(e.taxa) + "%"),
+      h("td", {class: "n num"}, nf(e.ins)), h("td", {class: "n num"}, nf(e.m3)),
+      h("td", {class: "n num"}, e.trav == null ? "—" : nf(e.trav) + " dorm."),
+      h("td", {class: "n num"}, e.exec == null ? "—" : nf(e.exec) + "%"),
+      h("td", {}, [e.pc && `ponto ${e.pc}`, e.top && `Top 10 ${e.top}`].filter(Boolean).join(" · ")))));
+}
+function secaoDefeitos(defs) {
+  if (!defs.length) return h("p", {class: "vazio"}, "Sem defeito ativo neste km.");
+  const cont = {};
+  defs.forEach(d => { const g = d[2] || "—"; cont[g] = (cont[g] || 0) + 1; });
+  const grupos = Object.entries(cont).sort((a, b) => b[1] - a[1]);
+  if (E.grupo && !cont[E.grupo]) E.grupo = null;
+  const chip = (rot, g, n) => h("button", {type: "button", "aria-pressed": String(E.grupo === g),
+    onclick: () => { E.grupo = g; desenharKm(true); }}, `${rot} ${n}`);
+  const vis = E.grupo ? defs.filter(d => (d[2] || "—") === E.grupo) : defs;
+  const temLinha = defs.some(d => d[10]);
+  const cab = [{t: "km"}, {t: "Defeito"}, {t: "Grupo"}, {t: "Classe"}, {t: "Dias ativo", n: 1}, {t: "Origem"}];
+  if (temLinha) cab.splice(1, 0, {t: "Linha"});
+  return [
+    h("div", {class: "chips"}, chip("Todos", null, defs.length), grupos.map(([g, n]) => chip(g, g, n))),
+    tabela(cab, vis.map(d => h("tr", {id: "d" + d.i},
+      h("td", {class: "num", style: "white-space:nowrap"}, km3(d[0]),
+        d[7] != null && d[8] != null ? [" ", h("a", {href: `https://www.google.com/maps?q=${d[7]},${d[8]}`, target: "_blank",
+          rel: "noopener", title: "Abrir no mapa"}, "mapa")] : null),
+      temLinha ? h("td", {}, d[10] || "—") : null,
+      h("td", {}, d[1] || "—", d[9] ? [" ", h("span", {class: "selo alerta"}, "Vagão pede < 35 km/h, sem restrição")] : null),
+      h("td", {}, d[2] || "—"), h("td", {}, d[3] || "—"), h("td", {class: "n num"}, nf(d[5])), h("td", {}, d[6] || "—")))),
+  ];
+}
+function cardInspecao(x) {
+  return h("div", {class: "card n" + (x.nivel || 0), id: "i" + x.i},
+    h("b", {}, x.tema || "—"), x.nivel ? [" ", h("span", {class: "selo " + (x.nivel === 3 ? "alerta" : "via")}, ROT_NIVEL[x.nivel])] : null,
+    h("small", {class: "num"}, x.km == null ? "km não informado" : `km ${km3(x.km)}` + (x.est ? " (estimado)" : ""),
+      x.linha ? ` · ${x.linha}` : "", x.sb ? ` · SB ${x.sb}` : "", x.local ? ` · ${x.local}` : ""),
+    h("p", {}, x.desc || ""),
+    x.acao ? h("small", {}, "Ação sugerida: " + x.acao) : null,
+    x.e ? h("small", {}, x.e + (x.taxa != null ? ` · ${nf(x.taxa)}% inservíveis` : "")) : null,
+    [x.pc && `ponto ${x.pc}`, x.top].filter(Boolean).length ? h("small", {}, [x.pc && `ponto ${x.pc}`, x.top].filter(Boolean).join(" · ")) : null,
+    x.data ? h("small", {}, "Registrado em " + x.data) : null,
+    (x.midias || []).map(m => /^https?:\/\//i.test(m.u || "") ? h("a", {href: m.u, target: "_blank", rel: "noopener"}, m.n || "mídia") : h("small", {}, m.n || "")));
+}
+function desenharKm(manterRolagem) {
+  const k = E.km, alvo = $("#aba-km");
+  const restr = noKm(D.restr, k), eqs = noKm(D.eq, k), defs = DEF_KM[k] || [];
+  const insp = D.insp.filter(x => x.km != null && Math.floor(x.km) === k);
+  const perfil = D.perfil.filter(p => p[0] < k + 1 && p[1] > k);
+  const vma = perfil.length ? Math.min(...perfil.map(p => p[2]).filter(v => v != null)) : null;
+  const prat = perfil.length ? Math.min(...perfil.map(p => p[3]).filter(v => v != null)) : null;
+  const lp = eqs.filter(e => e.l === "LP" && e.taxa != null);
+  const pior = lp.length ? Math.max(...lp.map(e => e.taxa)) : null;
+  const a = Math.max(k, D.meta.km[0]), b = Math.min(k + 1, D.meta.km[1]);
+  const gTop = Object.entries(defs.reduce((o, d) => (o[d[2] || "—"] = (o[d[2] || "—"] || 0) + 1, o), {})).sort((x, y) => y[1] - x[1])[0];
+  const nAntt = restr.filter(antt).length;
+  alvo.replaceChildren(...lista(
+    h("div", {class: "cab"}, h("h2", {class: "num"}, `km ${k}`),
+      h("small", {class: "num"}, `${km3(a)} a ${km3(b)} · SB ${sbsDoKm(a, b) || "—"}`)),
+    h("div", {class: "selos"}, selosDoKm(k, restr, eqs)),
+    h("div", {class: "cartoes"},
+      h("div", {class: "cartao"}, h("span", {}, "Defeitos ativos"), h("b", {class: "num"}, nf(defs.length)),
+        h("em", {}, gTop ? `mais comum: ${gTop[0]} (${gTop[1]})` : "nenhum")),
+      h("div", {class: "cartao"}, h("span", {}, "Restrições"), h("b", {class: "num"}, nf(restr.length)),
+        h("em", {}, restr.length ? `${restr.length - nAntt} de via · ${nAntt} ANTT` : "nenhuma")),
+      h("div", {class: "cartao"}, h("span", {}, "Dormentes inservíveis (LP)"), h("b", {class: "num"}, pior == null ? "—" : nf(pior) + "%"),
+        h("em", {}, pior == null ? "sem prospecção" : "pior equipamento do km")),
+      h("div", {class: "cartao"}, h("span", {}, "Velocidade"), h("b", {class: "num"}, Number.isFinite(prat) ? nf(prat) + " km/h" : "—"),
+        h("em", {}, Number.isFinite(vma) ? `praticada (mín.) · VMA ${nf(vma)} km/h` : "sem relatório de velocidade"))),
+    reguaKm(k, restr, eqs, defs, insp),
+    h("h3", {}, "Restrições ", h("small", {}, `(${restr.length})`)), secaoRestricoes(restr),
+    h("h3", {}, "Dormentes por equipamento ", h("small", {}, `(${eqs.length})`)), secaoDormentes(eqs),
+    h("h3", {}, "Defeitos ativos ", h("small", {}, `(${defs.length})`)), secaoDefeitos(defs),
+    h("h3", {}, "Inspeção de campo ", h("small", {}, `(${insp.length})`)),
+    insp.length ? h("div", {class: "insp"}, insp.map(cardInspecao)) : h("p", {class: "vazio"}, "Sem registro de inspeção neste km."),
+  ));
+  $("#i-km").value = k;
+  $("#b-ant").disabled = k <= KM_A; $("#b-prox").disabled = k >= KM_B;
+  $("#s-sb").value = ""; $("#s-ir").value = "";
+  moverCursor();
+  if (!manterRolagem) window.scrollTo({top: 0});
+}
+
+// ---------- pontos principais ----------
+function bloco2(titulo, n, conteudo, aberto) {
+  return h("details", {open: aberto}, h("summary", {}, `${titulo} (${n})`), conteudo);
+}
+function linhaIr(km, celulas) {
+  return h("tr", {class: "ir", tabindex: "0", title: "Ver o km", onclick: () => irPara(km),
+    onkeydown: ev => { if (ev.key === "Enter") irPara(km); }}, celulas);
+}
+function tabelaTop(lista) {
+  return tabela([{t: "#"}, {t: "Equipamento"}, {t: "km de", n: 1}, {t: "km até", n: 1}, {t: "SB"}, {t: "Raio", n: 1}, {t: "Inserv.", n: 1},
+    {t: "Travamento", n: 1}, {t: "Executado", n: 1}],
+    lista.map(t => linhaIr(kmDe(t), [h("td", {}, h("b", {}, t.r)), h("td", {}, t.e), h("td", {class: "n num"}, km3(t.a)),
+      h("td", {class: "n num"}, km3(t.b)), h("td", {}, t.sb || "—"), h("td", {class: "n num"}, t.raio ? nf(t.raio) + " m" : "—"),
+      h("td", {class: "n num"}, h("span", {class: "cor", style: `background:${corTaxa(t.taxa)}`}), t.taxa == null ? "—" : nf(t.taxa) + "%"),
+      h("td", {class: "n num"}, nf(t.trav) + " dorm."), h("td", {class: "n num"}, t.exec == null ? "—" : nf(t.exec) + "%")])));
+}
+function tabelaRestr(lista) {
+  return tabela([{t: "km de", n: 1}, {t: "km até", n: 1}, {t: "SB"}, {t: "Linha"}, {t: "Velocidade", n: 1}, {t: "Motivo"}],
+    lista.map(r => linhaIr(kmDe(r), [h("td", {class: "n num"}, km3(r.a)), h("td", {class: "n num"}, km3(r.b)),
+      h("td", {}, r.sb || "—"), h("td", {}, r.linha || "—"), h("td", {class: "n num"}, nf(r.vel) + " km/h"), h("td", {}, r.motivo)])));
+}
+function desenharPontos() {
+  const rA = D.restr.filter(antt), rV = D.restr.filter(r => !antt(r));
+  const semKm = D.insp.filter(x => x.km == null);
+  const criticas = D.insp.filter(x => x.km != null && x.nivel >= 2);
+  $("#aba-pontos").append(...lista(
+    h("p", {class: "vazio"}, "Toque numa linha para abrir o km."),
+    bloco2("Top 10 curvas", TOP_C.length, tabelaTop(TOP_C), true),
+    bloco2("Top 10 tangentes", TOP_T.length, tabelaTop(TOP_T), true),
+    bloco2("Restrições ANTT / terceiros", rA.length, tabelaRestr(rA), true),
+    bloco2("Restrições de via", rV.length, tabelaRestr(rV)),
+    bloco2("Pontos críticos C / T", D.pontos.length, tabela([{t: "Ponto"}, {t: "Tipo"}, {t: "km de", n: 1}, {t: "km até", n: 1}, {t: "SB"}],
+      D.pontos.map(p => linhaIr(kmDe(p), [h("td", {}, h("b", {}, p.p)), h("td", {}, p.tipo || "—"), h("td", {class: "n num"}, km3(p.a)),
+        h("td", {class: "n num"}, km3(p.b)), h("td", {}, p.sb || "—")])))),
+    bloco2("Inspeções severas ou críticas", criticas.length, tabela([{t: "km"}, {t: "SB"}, {t: "Tema"}, {t: "Gravidade"}, {t: "Descrição"}],
+      criticas.map(x => linhaIr(x.km, [h("td", {class: "num"}, km3(x.km)), h("td", {}, x.sb || "—"), h("td", {}, x.tema || "—"),
+        h("td", {}, ROT_NIVEL[x.nivel]), h("td", {}, x.desc || "")])))),
+    semKm.length ? bloco2("Inspeções sem km informado", semKm.length,
+      h("div", {class: "insp", style: "padding:0 8px 8px"}, semKm.map(cardInspecao))) : null,
+  ));
+}
+
+// ---------- início ----------
+D.insp.forEach((x, i) => { x.i = i; });
+montarNav();
+desenharMapa();
+desenharPontos();
+$("#rodape").textContent = `MRS Sentinel${D.meta.versao ? " v" + D.meta.versao : ""} · ${nf(D.def.length)} defeitos ativos · ` +
+  `${D.restr.length} restrições · ${D.eq.length} equipamentos · ${D.insp.length} inspeções. ` +
+  "Malha ≥3 = 3 ou mais dormentes inservíveis seguidos. Dados da base indicada no topo: confira no local antes de marcar.";
+const inicio = /km=(\d+)/.exec(location.hash);
+irPara(inicio ? inicio[1] : KM_A);
+</script>
+</body>
+</html>

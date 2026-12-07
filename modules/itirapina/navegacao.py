@@ -7,9 +7,12 @@
 # "Trecho inteiro" — por callback, antes do redesenho do slider.
 # Gráfico: velocidade × restrições, dormentes e defeitos (agregado por
 # equipamento; ≤ 5 km, cada defeito) — em cache por (base, janela).
-# Painel da janela: Restrições · Defeitos · Vagão · Equipamentos · Malhas
+# Painel da janela: Restrições · Defeitos · Vagão · Equipamentos · Malhas —
+# todos com a SB na última coluna
 # (M1..M10+ por equipamento, em dormentes ou ocorrências).
 # Clique numa barra de dormentes → ficha do equipamento.
+# 📥 Guia de campo: HTML km a km (core/guia_campo.py) com o Trecho + a
+# Inspeção + Top 10 + restrições, para o técnico usar offline.
 # =============================================================================
 
 import pandas as pd
@@ -17,10 +20,13 @@ import streamlit as st
 
 from core.analise_trecho import (
     TRECHO_KM, cobertura_restricao, defeitos_por_equipamento, faixas_sb, perfil_trecho, restricoes_trecho,
+    sb_pelo_km,
 )
 from core.eventos_restricao import motivo_legivel
 from core.malhas_dormentes import tabela_malhas
+from core.versao import APP_VERSION
 from core.exportacao import gerar_excel_bytes
+from core.guia_campo import html_guia, montar_guia
 from modules.itirapina.malhas_view import tabela_malhas_ui
 from modules.itirapina.unifilar import fig_unifilar_trecho, lod_da_janela
 
@@ -129,6 +135,11 @@ def _vagao(base_id: int, _dados: dict) -> pd.DataFrame:
     return cobertura_restricao(v, _dados["rel"]) if len(v) else pd.DataFrame()
 
 
+@st.cache_data(ttl=600, show_spinner=False, max_entries=2)
+def _guia(base_id: int, assinatura_exec: tuple, _dados: dict, _refs: dict, _q, _vag, _data_base) -> bytes:
+    return html_guia(montar_guia(_dados, _refs, _q, _vag, _data_base, APP_VERSION))
+
+
 def _painel(a, b, dados, rA, q, vag) -> None:
     r = rA[(rA["b"] >= a) & (rA["a"] <= b)] if rA is not None and len(rA) else pd.DataFrame()
     d = _janela(_ativos(dados), a, b, "km", None)
@@ -136,7 +147,7 @@ def _painel(a, b, dados, rA, q, vag) -> None:
     sem = v[~v["coberto"]] if len(v) else v
     eq = _janela(q, a, b) if q is not None else pd.DataFrame()
     via = int((r["grupo"] == "Via").sum()) if len(r) else 0
-    mal = tabela_malhas(_janela(dados.get("dormentes"), a, b), ["equipamento_siv", "linha"])
+    mal = tabela_malhas(_janela(dados.get("dormentes"), a, b), ["equipamento_siv", "linha", "sb"])
     n_crit = int(mal["occ_crit"].sum()) if len(mal) else 0
     t = st.tabs([f"Restrições ({len(r)})", f"Defeitos ({len(d)})", f"Vagão sem restrição ({len(sem)})",
                  f"Equipamentos ({len(eq)})", f"Malhas ≥3 ({n_crit})"])
@@ -145,24 +156,27 @@ def _painel(a, b, dados, rA, q, vag) -> None:
             st.caption("Sem restrição A nesta janela.")
         else:
             st.caption(f"{via} de via (Manutenção resolve) · {len(r) - via} de ANTT/terceiros")
-            st.dataframe(r.assign(motivo_txt=r["motivo"].map(motivo_legivel))[
-                ["a", "b", "linha", "vel", "motivo_txt", "grupo"]].sort_values("a"),
+            fx = dados.get("sb_faixas")
+            st.dataframe(r.assign(motivo_txt=r["motivo"].map(motivo_legivel),
+                                  sb_km=[sb_pelo_km(k, fx) for k in r["a"]])[
+                ["a", "b", "linha", "vel", "motivo_txt", "grupo", "sb_km"]].sort_values("a"),
                 hide_index=True, use_container_width=True, column_config={
                     "a": st.column_config.NumberColumn("km de", format="%.2f"),
                     "b": st.column_config.NumberColumn("km até", format="%.2f"), "linha": "Linha",
                     "vel": st.column_config.NumberColumn("Velocidade", format="%.0f km/h"),
-                    "motivo_txt": "Motivo", "grupo": "Grupo"})
+                    "motivo_txt": "Motivo", "grupo": "Grupo", "sb_km": "SB"})
     with t[1]:
         if d.empty:
             st.caption("Sem defeitos ativos nesta janela.")
         else:
             st.caption(" · ".join(f"{g} {n}" for g, n in d["grupo"].fillna("—").value_counts().head(5).items()))
             cols = [c for c in ("km", "linha", "nome_defeito", "grupo", "classe_via", "dias_ativo",
-                                "equipamento_siv") if c in d.columns]
+                                "equipamento_siv", "sb") if c in d.columns]
             st.dataframe(d[cols].sort_values("km"), hide_index=True, use_container_width=True, height=280,
                          column_config={"km": st.column_config.NumberColumn("km", format="%.3f"),
                                         "nome_defeito": "Defeito", "classe_via": "Classe",
-                                        "dias_ativo": "Dias ativo", "equipamento_siv": "Equipamento"})
+                                        "dias_ativo": "Dias ativo", "equipamento_siv": "Equipamento",
+                                        "sb": "SB"})
             st.download_button("📥 Excel", gerar_excel_bytes(d[cols], "Defeitos"),
                                file_name=f"defeitos_km{a:.1f}-{b:.1f}.xlsx", key="nav_def_xls")
     with t[2]:
@@ -172,11 +186,11 @@ def _painel(a, b, dados, rA, q, vag) -> None:
             st.caption(f"Última viagem do Vagão: {len(v)} defeitos pedem < 35 km/h — {len(v) - len(sem)} "
                        "cobertos por restrição a até 50 m.")
             cols = [c for c in ("km", "linha", "nome_defeito", "vel_max_classe_kmh", "vma", "latitude",
-                                "longitude") if c in sem.columns]
+                                "longitude", "sb") if c in sem.columns]
             st.dataframe(sem[cols].sort_values("km"), hide_index=True, use_container_width=True,
                          column_config={"km": st.column_config.NumberColumn("km", format="%.3f"),
                                         "nome_defeito": "Defeito", "vel_max_classe_kmh": "Pede (km/h)",
-                                        "vma": "VMA"})
+                                        "vma": "VMA", "sb": "SB"})
             st.download_button("📥 Excel com lat/long", gerar_excel_bytes(sem[cols], "Vagao"),
                                file_name=f"vagao_sem_restricao_km{a:.1f}-{b:.1f}.xlsx", key="nav_vag_xls")
     with t[3]:
@@ -184,22 +198,23 @@ def _painel(a, b, dados, rA, q, vag) -> None:
             st.caption("Sem equipamentos do plano nesta janela.")
         else:
             st.dataframe(eq[["equipamento_siv", "linha", "km_inicio", "taxa_pct", "dorm_travamento", "pct_exec",
-                             "ponto_critico"]].sort_values("km_inicio"), hide_index=True, use_container_width=True,
+                             "ponto_critico", "sb"]].sort_values("km_inicio"), hide_index=True,
+                         use_container_width=True,
                          column_config={"equipamento_siv": "Equipamento", "linha": "Linha",
                                         "km_inicio": st.column_config.NumberColumn("km", format="%.1f"),
                                         "taxa_pct": st.column_config.NumberColumn("Inserv.", format="%.0f%%"),
                                         "dorm_travamento": "Travamento",
                                         "pct_exec": st.column_config.ProgressColumn(
                                             "Executado", format="%.0f%%", min_value=0, max_value=100),
-                                        "ponto_critico": "Ponto"})
+                                        "ponto_critico": "Ponto", "sb": "SB"})
     with t[4]:
         st.caption("Equipamentos que tocam a janela, com a contagem do equipamento inteiro — a prospecção "
                    "não diz em que km de dentro do equipamento cada malha cai.")
         tabela_malhas_ui(mal, {"equipamento_siv": "Equipamento", "linha": "Linha"}, "nav_mal",
-                         f"malhas_km{a:.1f}-{b:.1f}.xlsx", altura=300)
+                         f"malhas_km{a:.1f}-{b:.1f}.xlsx", altura=300, no_fim={"sb": "SB"})
 
 
-def render_unifilar(dados: dict, refs: dict, base_id: int) -> None:
+def render_unifilar(dados: dict, refs: dict, base_id: int, data_base=None) -> None:
     rel = dados.get("rel")
     if rel is None or rel.empty:
         st.info("📭 Carregue o Relatório de Velocidade da base (⚙️ Dados) para ver o trecho.")
@@ -212,15 +227,24 @@ def render_unifilar(dados: dict, refs: dict, base_id: int) -> None:
                "(vermelho via, laranja ANTT) · faixa de dormentes = % inservíveis. "
                + ("Clique num dormente para ver o equipamento." if refs.get("plano") is not None else ""))
 
-    q = None
+    q, ass = None, ()
     plano = refs.get("plano")
     if plano is not None and len(plano):
         from modules.itirapina.execucao import carregar_execucao
         from modules.itirapina.travamento import _ficha, assinatura, quadro_cache
         e, _ = carregar_execucao()
-        q = quadro_cache(base_id, assinatura(e), plano, dados, e)
+        ass = assinatura(e)
+        q = quadro_cache(base_id, ass, plano, dados, e)
         pts = getattr(getattr(ev, "selection", None), "points", None) or []
         cd = next((x.get("customdata") for x in pts if x.get("customdata")), None)
         if cd:
             _ficha(q, (cd[0], cd[1]), dados)
-    _painel(a, b, dados, rA, q, _vagao(base_id, dados))
+    vag = _vagao(base_id, dados)
+    c1, c2 = st.columns([1.4, 4])
+    c1.download_button("📥 Guia de campo (HTML)", _guia(base_id, ass, dados, refs, q, vag, data_base),
+                       f"Guia_campo_Itirapina_Pederneiras_{pd.to_datetime(data_base):%Y-%m-%d}.html"
+                       if data_base is not None else "Guia_campo_Itirapina_Pederneiras.html",
+                       "text/html", key="nav_guia", use_container_width=True)
+    c2.caption("Trecho inteiro km a km num arquivo só: restrições, dormentes, defeitos, inspeção de campo, "
+               "Top 10 curvas e tangentes e restrições ANTT. Abre no celular, sem internet.")
+    _painel(a, b, dados, rA, q, vag)

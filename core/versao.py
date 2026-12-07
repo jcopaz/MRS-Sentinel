@@ -1367,4 +1367,18 @@
 #   - Cálculo em core/malhas_dormentes.py (puro, sem Streamlit).
 # MINOR -- funcionalidade nova em telas existentes.
 
-APP_VERSION = "17.12.0"
+# 17.13.0 (2026-12-07): pedidos do Julio para o trecho Itirapina–Pederneiras.
+#   - 🛤️ Trecho: os 5 relatórios do painel da janela (Restrições, Defeitos,
+#     Vagão sem restrição, Equipamentos, Malhas) ganham a SB na última coluna
+#     (tela e Excel). Na de Restrições a SB vem da faixa de km das SBs.
+#   - 📥 Guia de campo (HTML): botão na aba Trecho gera um arquivo único, sem
+#     biblioteca externa (abre sem internet, pensado para celular), com o
+#     Trecho + a Inspeção km a km — SB, pátio, velocidade, restrições via ×
+#     ANTT, dormentes por equipamento, defeitos ativos (filtro por grupo,
+#     link de mapa quando há lat/long) e inspeções — mais o mapa do trecho e
+#     a aba "Pontos principais": Top 10 curvas, Top 10 tangentes, restrições
+#     ANTT e de via, pontos C/T. Cálculo em core/guia_campo.py (puro), modelo
+#     em core/guia_campo_modelo.html (assets/ fica fora do git).
+# MINOR -- funcionalidade nova em tela existente.
+
+APP_VERSION = "17.13.0"
