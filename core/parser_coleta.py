@@ -2,8 +2,8 @@
 # core/parser_coleta.py — Lançamentos de campo que voltam do Guia
 #
 # ler_coleta(arquivo, nome) → (df, avisos), pura. Lê o que a aba "Lançar" do
-# Guia de campo gera no celular: o .xlsx (aba "Sentinel") ou, no celular que
-# não compartilha .xlsx, o .csv "..._Sentinel.csv". As colunas são as de
+# Guia de campo gera no celular: o .xlsx do "Gerar Excel" (aba "Sentinel") ou o
+# "..._Sentinel.csv" do "Enviar" (o Android não compartilha .xlsx). As colunas são as de
 # core/guia_campo.COLUNAS_SENTINEL — o layout tem uma fonte só.
 # =============================================================================
 

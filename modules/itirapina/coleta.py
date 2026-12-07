@@ -52,10 +52,15 @@ def _upload() -> None:
         return
     partes = []
     for a in arqs:
+        if a.name.lower().endswith("_sap.csv"):      # par do _Sentinel.csv: é a carga do SAP, não entra aqui
+            continue
         df, avisos = ler_coleta(a, a.name)
         for av in avisos:
             st.warning(av)
         partes.append(df)
+    if not partes:
+        st.info("O arquivo _SAP.csv é a carga do SAP. Aqui entra o par dele, que termina em _Sentinel.csv.")
+        return
     df = pd.concat(partes, ignore_index=True).drop_duplicates(["id_lancamento", "responsavel"], keep="last")
     if df.empty:
         return
