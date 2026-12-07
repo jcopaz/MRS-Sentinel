@@ -7,6 +7,13 @@
 # ativos e inspeções de campo; e os pontos principais (Top 10 curvas, Top 10
 # tangentes, restrições ANTT e de via, pontos críticos C/T).
 #
+# Lançamento de campo (aba "Lançar" do HTML): o técnico registra no celular o
+# que encontra — um lançamento = uma futura nota SAP — e gera um Excel no
+# próprio aparelho. Daqui saem o catálogo de anomalias (notas VP reais), os
+# limites de geometria por classe de velocidade e o layout do Excel
+# (COLUNAS_SAP = modelo de carga do SAP; COLUNAS_SENTINEL = detalhe que volta
+# para o Sentinel). Os lançamentos ficam só no aparelho, nunca aqui.
+#
 # Funções puras (sem Streamlit/banco):
 #   montar_guia(dados, refs, ...) -> dict (vai como JSON dentro do HTML)
 #   html_guia(payload) -> bytes   (core/guia_campo_modelo.html + dados embutidos)
@@ -21,11 +28,129 @@ import pandas as pd
 
 from core.analise_trecho import TRECHO_KM, faixas_sb, perfil_trecho, restricoes_trecho, sb_pelo_km
 from core.eventos_restricao import motivo_legivel
+from core.glossarios import GLOSSARIO_DEFEITOS
 from core.parser_inspecao import montar_link, nivel_gravidade
 from core.plano_itirapina import top_n
 
 MODELO = Path(__file__).resolve().with_name("guia_campo_modelo.html")
 MARCA = "/*__DADOS__*/null"
+
+
+# region ====================== Lançamento de campo: catálogo, limites, Excel ====
+
+# Famílias de VIA oferecidas no formulário (prefixo do código → família). Mais
+# largo que FAMILIAS_VP de propósito: FX, DA, DP e SU existem nas notas reais.
+FAMILIAS_CAMPO = {
+    "DM": "Dormente", "DO": "Dormente", "DA": "Dormente", "DP": "Dormente", "AM": "AMV", "TR": "Trilho",
+    "CS": "Cota Salvaguarda", "LA": "Lastro", "TJ": "Junta", "GE": "Geometria", "FX": "Fixação",
+    "SD": "Solda", "GM": "Geral Manutenção", "SU": "Sucata",
+}
+PRIORIDADES = ("1-Muito alta", "2-Alta", "3-Média", "4-Baixa")   # só as 4 oficiais
+BITOLA = "Larga"
+BITOLA_NOMINAL_MM = 1600
+
+# Medidas de geometria do formulário: (chave, rótulo, parâmetro em
+# itp_limites_geometria, código da anomalia). Nivelamento não tem limite na
+# tabela: o técnico escolhe a prioridade. GE15 (variação rápida) vem do
+# glossário — não aparece nas notas de hoje.
+GEOMETRIA = (
+    ("bitola_aberta", "Bitola aberta", "bitola_aberta_estatica", "GE01"),
+    ("bitola_fechada", "Bitola fechada", "bitola_fechada", "GE11"),
+    ("variacao_bitola", "Variação rápida de bitola (5 m)", "variacao_rapida_bitola_5m", "GE15"),
+    ("superelevacao", "Superelevação", "superelevacao_max_linha_tronco", "GE08"),
+    ("torcao", "Torção (10 m)", "torcao_10m", "GE05"),
+    ("empeno", "Empeno (20 m)", "empeno_20m", "GE06"),
+    ("alinh_curva", "Alinhamento em curva (corda 20 m)", "desalinhamento_curva_20m", "GE09"),
+    ("alinh_tangente", "Alinhamento em tangente (corda 20 m)", "desalinhamento_tangente_corda_20m", "GE09"),
+    ("nivelamento", "Nivelamento", None, "GE03"),
+)
+# Sugestão de prioridade da geometria (PROPOSTA a confirmar): acima do limite
+# da classe do km → REGRA_PRIORIDADE["classe"]; acima até do limite da classe
+# mais lenta (C.1, 0–15 km/h) → REGRA_PRIORIDADE["c1"]. Dentro do limite não
+# gera lançamento.
+REGRA_PRIORIDADE = {"classe": "2-Alta", "c1": "1-Muito alta"}
+# Valores fixos do modelo do SAP (iguais ao exemplo preenchido) e equipe padrão.
+FIXOS = {"equipe": "INSPEÇÃO RONDA", "grupo_ativo": "OUTROS", "tipo_item": "Item"}
+
+# Layout do Excel: (coluna, campo do lançamento). Trocar o layout = mexer só
+# aqui. Os campos são os que o HTML monta em `linhaExcel()`; None = vazio.
+# Aba 1 — modelo de carga de notas do SAP ("Modelo SAP.xlsx", 07/12/2026).
+# "ATIVO SAP" (local de instalação) fica vazio: os ativos do trecho ainda não
+# estão cadastrados. SB, linha, equipamento SIV e GPS viajam na OBSERVAÇÃO.
+ABA_SAP = "Planilha1"
+COLUNAS_SAP = (
+    ("ID", None), ("Title", "sigla"), ("EQUIPE", "equipe"), ("INTEGRANTES", "responsavel"),
+    ("MATRÍCULA", "matricula"), ("DATA DE ABERTURA", "data"), ("PÁTIO", "patio"), ("ATIVO", "ativo"),
+    ("ATIVO SAP", None), ("GRUPO ATIVO", "grupo_ativo"), ("KM INÍCIO", "km"), ("KM FIM", "km_fim"),
+    ("DESCRIÇÃO", "descricao"), ("QUANTIDADE ANOMALIA", "quantidade_sap"), ("ANOMALIA", "anomalia"),
+    ("PRIORIDADE", "prioridade_sap"), ("ANEXOS", "fotos"), ("OBSERVAÇÃO", "observacao"),
+    ("Tipo de Item", "tipo_item"),
+)
+# Aba 2 — tudo o que o Sentinel precisa para casar depois com a nota aberta.
+ABA_SENTINEL = "Sentinel"
+COLUNAS_SENTINEL = (
+    ("id_lancamento", "id"), ("data_hora", "data_hora"), ("responsavel", "responsavel"),
+    ("matricula", "matricula"), ("equipe", "equipe"), ("km", "km"), ("km_fim", "km_fim"), ("linha", "linha"),
+    ("sb", "sb"), ("patio", "patio"), ("equipamento_siv", "siv"), ("geometria_via", "ativo"),
+    ("familia", "familia"), ("codigo_anomalia", "codigo"), ("anomalia", "anomalia"),
+    ("prioridade", "prioridade"), ("prioridade_sugerida", "prioridade_sugerida"),
+    ("quantidade", "quantidade"), ("parametro_geometria", "parametro"), ("medida_mm", "medida_mm"),
+    ("limite_mm", "limite_mm"), ("classe_velocidade", "classe"), ("vma_kmh", "vma"),
+    ("texto", "texto"), ("latitude", "lat"), ("longitude", "lon"), ("precisao_gps_m", "precisao"),
+    ("fotos", "fotos"), ("base_guia", "base"), ("exportado_em", "exportado_em"),
+)
+
+
+def catalogo_anomalias(pares: pd.DataFrame | None) -> list:
+    """
+    [{c código, d descrição, f família, n notas}] das famílias de via, mais
+    usadas primeiro. `pares` = code_codificacao × defeito_legivel × n (notas
+    VP); vazio/None → GLOSSARIO_DEFEITOS (reserva). Fora: códigos que não são
+    de via e os de bitola métrica (o trecho é de bitola larga).
+    """
+    itens = {}
+    if _tem(pares):
+        for r in pares.sort_values("n", ascending=False).itertuples():
+            cod, desc = str(r.code_codificacao or "").strip().upper(), str(r.defeito_legivel or "").strip()
+            if cod and desc and cod not in itens:       # 1 descrição por código: a mais usada
+                itens[cod] = (desc, int(r.n))
+    if not itens:
+        itens = {c: (d, 0) for c, d in GLOSSARIO_DEFEITOS.items()}
+    for _, _, _, cod in GEOMETRIA:                      # códigos que o formulário de geometria usa
+        if cod not in itens and cod in GLOSSARIO_DEFEITOS:
+            itens[cod] = (GLOSSARIO_DEFEITOS[cod], 0)
+    out = [{"c": c, "d": d, "f": FAMILIAS_CAMPO[c[:2]], "n": n} for c, (d, n) in itens.items()
+           if c[:2] in FAMILIAS_CAMPO and len(c) == 4 and c[2:].isdigit() and "métrica" not in d.lower()]
+    return sorted(out, key=lambda x: (-x["n"], x["c"]))
+
+
+def limites_geometria(limites: pd.DataFrame | None) -> dict:
+    """{classes: [{c, a, b}] da mais lenta à mais rápida, par: {parâmetro: {classe: limite_mm}}}."""
+    if not _tem(limites):
+        return {"classes": [], "par": {}}
+    lim = limites[limites["bitola"] == BITOLA] if "bitola" in limites.columns else limites
+    usados = {p for _, _, p, _ in GEOMETRIA if p}
+    cl = lim[["classe", "vel_min_kmh", "vel_max_kmh"]].drop_duplicates("classe").sort_values("vel_min_kmh")
+    par = {}
+    for r in lim[lim["parametro"].isin(usados) & lim["limite_mm"].notna()].itertuples():
+        par.setdefault(r.parametro, {})[r.classe] = abs(float(r.limite_mm))
+    return {"classes": [{"c": r.classe, "a": _v(r.vel_min_kmh, 0), "b": _v(r.vel_max_kmh, 0)}
+                        for r in cl.itertuples()], "par": par}
+
+
+def _lancar(refs: dict, catalogo: pd.DataFrame | None) -> dict:
+    cat = catalogo_anomalias(catalogo)
+    return {
+        "cat": cat, "origem": "notas" if any(c["n"] for c in cat) else "glossario",
+        "prioridades": list(PRIORIDADES),
+        "geo": [{"k": k, "rot": rot, "par": par, "cod": cod} for k, rot, par, cod in GEOMETRIA],
+        "lim": limites_geometria(refs.get("limites")),
+        "regra": REGRA_PRIORIDADE, "nominal": BITOLA_NOMINAL_MM, "fixos": FIXOS,
+        "xlsx": {"sap": [ABA_SAP, [list(c) for c in COLUNAS_SAP]],
+                 "sentinel": [ABA_SENTINEL, [list(c) for c in COLUNAS_SENTINEL]]},
+    }
+
+# endregion
 
 
 def _v(x, casas: int | None = None):
@@ -130,10 +255,11 @@ def _inspecoes(insp, midias, repos) -> list:
 
 
 def montar_guia(dados: dict, refs: dict, q: pd.DataFrame | None = None, vagao: pd.DataFrame | None = None,
-                data_base=None, versao: str = "") -> dict:
+                data_base=None, versao: str = "", catalogo: pd.DataFrame | None = None) -> dict:
     """
     `q` = quadro por equipamento (plano × base × execução); `vagao` = defeitos do
-    Vagão que pedem < 35 km/h com a coluna `coberto` (navegacao._vagao).
+    Vagão que pedem < 35 km/h com a coluna `coberto` (navegacao._vagao);
+    `catalogo` = pares código × descrição × n das notas VP (aba "Lançar").
     """
     rel = dados.get("rel")
     tem_rel = _tem(rel)
@@ -164,6 +290,7 @@ def montar_guia(dados: dict, refs: dict, q: pd.DataFrame | None = None, vagao: p
         if _tem(pts) else [],
         "def": _defeitos(dados.get("defeitos"), sem),
         "insp": _inspecoes(dados.get("inspecao"), dados.get("midias"), refs.get("repositorios")),
+        "lancar": _lancar(refs, catalogo),
     }
 
 

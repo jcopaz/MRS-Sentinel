@@ -79,7 +79,7 @@ def _inserir(tabela: str, registros: list[dict], lote: int = 500) -> None:
 
 def limpar_caches() -> None:
     for f in (get_bases, get_por_base, get_transit_time, get_referencia,
-              get_indicadores, get_repositorios_midia, get_execucao):
+              get_indicadores, get_repositorios_midia, get_execucao, get_catalogo_anomalias):
         f.clear()
 
 # endregion
@@ -235,6 +235,25 @@ def get_referencia(tabela: str, trecho: str | None = None) -> pd.DataFrame:
         b = supabase.table(PREFIXO + tabela).select("*")
         return b.eq("trecho", trecho) if trecho and tabela in REFERENCIAS_POR_TRECHO else b
     return _paginar(q, tabela)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_catalogo_anomalias(gerencia: str = "SP", disciplina: str = "VP") -> pd.DataFrame:
+    """
+    Pares código × descrição das notas vigentes (tabela `notas`, sem prefixo),
+    com a contagem `n` — catálogo de anomalias do Guia de campo. Só leitura.
+    """
+    supabase = get_supabase()
+
+    def q():
+        return (supabase.table("notas").select("code_codificacao,defeito_legivel")
+                .eq("gerencia", gerencia).eq("disciplina", disciplina).eq("vigente", True)
+                .not_.is_("code_codificacao", "null").order("id"))
+    df = _paginar(q, "notas")
+    if df.empty:
+        return pd.DataFrame(columns=["code_codificacao", "defeito_legivel", "n"])
+    return (df.groupby(["code_codificacao", "defeito_legivel"]).size().reset_index(name="n")
+            .sort_values("n", ascending=False).reset_index(drop=True))
 
 
 @st.cache_data(ttl=300, show_spinner=False)

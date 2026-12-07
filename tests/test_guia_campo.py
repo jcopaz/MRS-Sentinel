@@ -11,7 +11,10 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core.guia_campo import MARCA, html_guia, montar_guia  # noqa: E402
+from core.guia_campo import (  # noqa: E402
+    ABA_SAP, COLUNAS_SAP, COLUNAS_SENTINEL, GEOMETRIA, MARCA, PRIORIDADES, catalogo_anomalias, html_guia,
+    limites_geometria, montar_guia,
+)
 
 
 def _dados():
@@ -59,6 +62,79 @@ def test_html_guia_autocontido():
     html = html_guia(g).decode("utf-8")
     assert MARCA not in html and "const D = {" in html
     assert "</script><b>x" not in html              # texto do banco não fecha o <script>
-    assert "http://" not in html.replace("http://www.w3.org", "") and "<script src" not in html and "<link" not in html
+    # sem rede: nenhum script/estilo de fora (schemas.openxmlformats.org é só o nome do formato do .xlsx)
+    assert "http://" not in html.replace("http://schemas.openxmlformats.org/", "")
+    assert "<script src" not in html and "<link" not in html and "@import" not in html
     js = html.split("const D = ", 1)[1].split(";\n", 1)[0]
     assert json.loads(js)["meta"]["trecho"] == "Itirapina–Pederneiras"   # NaN/NaT não vazam para o JSON
+
+
+# ---------------------------------------------------------------- aba "Lançar"
+
+MODELO_SAP = ["ID", "Title", "EQUIPE", "INTEGRANTES", "MATRÍCULA", "DATA DE ABERTURA", "PÁTIO", "ATIVO", "ATIVO SAP",
+              "GRUPO ATIVO", "KM INÍCIO", "KM FIM", "DESCRIÇÃO", "QUANTIDADE ANOMALIA", "ANOMALIA", "PRIORIDADE",
+              "ANEXOS", "OBSERVAÇÃO", "Tipo de Item"]
+
+
+def _pares():
+    return pd.DataFrame({
+        "code_codificacao": ["DM01", "dm01", "DM02", "FX04", "GE01", "GE02", "EN25", "SN11", "V999", "36", "SU01"],
+        "defeito_legivel": ["Dormente de madeira inservível", "Dorm. inserv. (grafia rara)", "Dormente junta/solda",
+                            "Falta de grampo", "Bitola aberta (larga)", "Bitola aberta (métrica)", "DEFEITO VISUAL",
+                            "BONDEAMENTO", "V999Outros", "36MÁQUINA", "Falta recolher sucata"],
+        "n": [2267, 3, 1216, 412, 186, 27, 1, 4, 16, 1, 8]})
+
+
+def test_catalogo_anomalias_so_via():
+    cat = catalogo_anomalias(_pares())
+    cod = [c["c"] for c in cat]
+    assert cod[:3] == ["DM01", "DM02", "FX04"]                       # mais usados primeiro
+    assert not {"EN25", "SN11", "V999", "36", "GE02"} & set(cod)     # fora: não é de via / bitola métrica
+    assert cod.count("DM01") == 1 and cat[0]["d"] == "Dormente de madeira inservível" and cat[0]["n"] == 2267
+    fam = {c["c"]: c["f"] for c in cat}
+    assert fam["FX04"] == "Fixação" and fam["SU01"] == "Sucata" and fam["GE01"] == "Geometria"
+    assert {g[3] for g in GEOMETRIA if g[3] in ("GE03", "GE15")} <= set(cod)   # códigos da geometria entram pelo glossário
+
+
+def test_catalogo_reserva_glossario():
+    for vazio in (None, pd.DataFrame()):
+        cat = catalogo_anomalias(vazio)
+        assert len(cat) > 20 and all(c["n"] == 0 for c in cat) and any(c["c"] == "DM01" for c in cat)
+
+
+def test_limites_geometria_por_classe():
+    lim = pd.DataFrame({
+        "bitola": ["Larga"] * 4 + ["Métrica"], "classe": ["C.2-3", "C.1", "C.2-3", "C.1", "C.1"],
+        "vel_min_kmh": [35, 0, 35, 0, 0], "vel_max_kmh": [40, 15, 40, 15, 15],
+        "parametro": ["bitola_aberta_estatica", "bitola_aberta_estatica", "bitola_fechada", "alinhamento_transicao",
+                      "torcao_10m"],
+        "limite_mm": [32.0, 35.0, -13.0, 40.0, 99.0]})
+    g = limites_geometria(lim)
+    assert [c["c"] for c in g["classes"]] == ["C.1", "C.2-3"]         # da mais lenta à mais rápida
+    assert g["par"]["bitola_aberta_estatica"] == {"C.2-3": 32.0, "C.1": 35.0}
+    assert g["par"]["bitola_fechada"] == {"C.2-3": 13.0}              # limite em módulo
+    assert "alinhamento_transicao" not in g["par"] and "torcao_10m" not in g["par"]   # não usado / outra bitola
+    assert limites_geometria(None) == {"classes": [], "par": {}}
+
+
+def test_layout_excel_e_payload_lancar():
+    assert [c for c, _ in COLUNAS_SAP] == MODELO_SAP and ABA_SAP == "Planilha1"     # modelo de carga do SAP
+    assert dict(COLUNAS_SAP)["ATIVO SAP"] is None                     # local de instalação fica vazio
+    campos = {f for _, f in COLUNAS_SENTINEL}
+    assert {"id", "km", "linha", "sb", "siv", "codigo", "prioridade", "lat", "lon", "fotos", "medida_mm"} <= campos
+    la = montar_guia(_dados(), _refs(), None, None, "2026-10-26", catalogo=_pares())["lancar"]
+    assert la["prioridades"] == list(PRIORIDADES) == ["1-Muito alta", "2-Alta", "3-Média", "4-Baixa"]
+    assert la["xlsx"]["sap"][0] == "Planilha1" and len(la["xlsx"]["sap"][1]) == 19
+    assert {g["cod"] for g in la["geo"]} == {"GE01", "GE11", "GE15", "GE08", "GE05", "GE06", "GE09", "GE03"}
+    assert la["regra"] == {"classe": "2-Alta", "c1": "1-Muito alta"} and la["nominal"] == 1600
+    assert la["origem"] == "notas"
+    assert montar_guia(_dados(), _refs(), None, None, "2026-10-26")["lancar"]["origem"] == "glossario"   # consulta falhou
+    html = html_guia(montar_guia(_dados(), _refs(), None, None, "2026-10-26", catalogo=_pares())).decode("utf-8")
+    campos_js = set()
+    for _, f in list(COLUNAS_SAP) + list(COLUNAS_SENTINEL):
+        if f:
+            campos_js.add(f)
+    bloco = html.split("function linhaExcel", 1)[1].split("function gerarExcel", 1)[0]
+    faltam = [f for f in campos_js if f + ":" not in bloco]
+    assert not faltam, faltam                                          # todo campo do layout existe no HTML
+    assert 'const CHAVE = "sentinel.itp.coleta"' in html               # chave fixa: Guia novo não apaga lançamentos

@@ -12,7 +12,9 @@
 # (M1..M10+ por equipamento, em dormentes ou ocorrências).
 # Clique numa barra de dormentes → ficha do equipamento.
 # 📥 Guia de campo: HTML km a km (core/guia_campo.py) com o Trecho + a
-# Inspeção + Top 10 + restrições, para o técnico usar offline.
+# Inspeção + Top 10 + restrições, para o técnico usar offline — e a aba
+# "Lançar" (lançamento de campo → Excel no celular). É montado só quando
+# pedido ("Preparar"): lê o catálogo de anomalias das notas VP.
 # =============================================================================
 
 import pandas as pd
@@ -135,9 +137,18 @@ def _vagao(base_id: int, _dados: dict) -> pd.DataFrame:
     return cobertura_restricao(v, _dados["rel"]) if len(v) else pd.DataFrame()
 
 
+def _catalogo():
+    """Catálogo de anomalias das notas VP; se a consulta falhar, o guia usa o glossário."""
+    try:
+        from database.queries_trecho import get_catalogo_anomalias
+        return get_catalogo_anomalias()
+    except Exception:
+        return None
+
+
 @st.cache_data(ttl=600, show_spinner=False, max_entries=2)
 def _guia(base_id: int, assinatura_exec: tuple, _dados: dict, _refs: dict, _q, _vag, _data_base) -> bytes:
-    return html_guia(montar_guia(_dados, _refs, _q, _vag, _data_base, APP_VERSION))
+    return html_guia(montar_guia(_dados, _refs, _q, _vag, _data_base, APP_VERSION, _catalogo()))
 
 
 def _painel(a, b, dados, rA, q, vag) -> None:
@@ -241,10 +252,17 @@ def render_unifilar(dados: dict, refs: dict, base_id: int, data_base=None) -> No
             _ficha(q, (cd[0], cd[1]), dados)
     vag = _vagao(base_id, dados)
     c1, c2 = st.columns([1.4, 4])
-    c1.download_button("📥 Guia de campo (HTML)", _guia(base_id, ass, dados, refs, q, vag, data_base),
-                       f"Guia_campo_Itirapina_Pederneiras_{pd.to_datetime(data_base):%Y-%m-%d}.html"
-                       if data_base is not None else "Guia_campo_Itirapina_Pederneiras.html",
-                       "text/html", key="nav_guia", use_container_width=True)
-    c2.caption("Trecho inteiro km a km num arquivo só: restrições, dormentes, defeitos, inspeção de campo, "
-               "Top 10 curvas e tangentes e restrições ANTT. Abre no celular, sem internet.")
+    if st.session_state.get("nav_guia_base") == base_id:
+        with st.spinner("Montando o guia..."):
+            html = _guia(base_id, ass, dados, refs, q, vag, data_base)
+        c1.download_button("📥 Baixar o Guia de campo", html,
+                           f"Guia_campo_Itirapina_Pederneiras_{pd.to_datetime(data_base):%Y-%m-%d}.html"
+                           if data_base is not None else "Guia_campo_Itirapina_Pederneiras.html",
+                           "text/html", key="nav_guia", use_container_width=True)
+    else:
+        c1.button("📥 Preparar o Guia de campo", key="nav_guia_prep", use_container_width=True,
+                  on_click=lambda: st.session_state.update(nav_guia_base=base_id))
+    c2.caption("Trecho inteiro km a km num arquivo só (abre no celular, sem internet): restrições, dormentes, "
+               "defeitos, inspeção, Top 10 e restrições ANTT — e a aba **Lançar**, em que o técnico registra o "
+               "que encontra e gera o Excel no próprio aparelho.")
     _painel(a, b, dados, rA, q, vag)

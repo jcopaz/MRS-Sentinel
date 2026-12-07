@@ -111,13 +111,49 @@ tr.foco{background:#fef9c3}
 .card small{display:block;color:var(--cinza)}
 .card a{display:inline-block;margin:4px 6px 0 0}
 a{color:#1d4ed8}
+
+/* lançamento de campo */
+.alerta-local{background:#fffbeb;border:1px solid #f59e0b;border-left-width:5px;border-radius:8px;padding:8px 10px;font-size:.85rem;color:#78350f}
+.alerta-local.grave{background:#fef2f2;border-color:var(--via);color:#7f1d1d;font-weight:600}
+.resp{margin:10px 0}
+.resp .grade{padding:0 10px 10px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.campo{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--cinza);min-width:0}
+.campo>span{font-weight:600}
+.campo input[type=text],.campo select,.campo textarea,.medida input,.medida select{min-height:44px;border:1px solid #94a3b8;border-radius:8px;padding:6px 10px;font-size:1rem;background:#fff;color:var(--tinta);width:100%}
+.campo textarea{min-height:76px;resize:vertical}
+.campo small,.geo small{color:var(--suave)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-height:44px;border:1px solid #94a3b8;background:#fff;border-radius:8px;cursor:pointer;font-weight:600;padding:4px 10px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff}
+.seg.prio button{flex:1 1 40%}
+.info{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:.85rem;color:var(--cinza)}
+.info.erro{background:#fef2f2;color:#991b1b;font-weight:600}
+.fora{color:#b91c1c!important;font-weight:700} .dentro{color:#15803d!important}
+.medida{display:grid;grid-template-columns:1fr 110px;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--linha)}
+.medida>span{font-weight:600;font-size:.88rem} .medida em{font-style:normal;font-weight:400;color:var(--suave);font-size:.75rem}
+.medida select,.medida small{grid-column:1/-1}
+.bt{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid var(--azul);background:var(--azul);color:#fff;font-weight:600;cursor:pointer;font-size:.9rem;text-align:center}
+.bt.claro{background:#fff;color:var(--azul)} .bt.forte{background:#15803d;border-color:#15803d}
+.bt.perigo{color:#b91c1c;border-color:#b91c1c} .bt.mini{min-height:34px;padding:2px 10px;font-size:.8rem}
+.linha-bt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.acoes{margin:14px 0 4px} .acoes .bt{flex:1 1 140px}
+.marca{font-size:.85rem;color:var(--cinza);display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.selo .x{border:0;background:transparent;font-size:1rem;line-height:1;cursor:pointer;color:inherit;padding:0 2px}
+h3.sem-linha{border-top:0;padding-top:0;margin-top:14px}
+.card.lanc{border-left-color:#94a3b8} .card.lanc.p1{border-left-color:var(--via)} .card.lanc.p2{border-left-color:#ea580c}
+.card.lanc.p3{border-left-color:#eab308} .card.lanc.p4{border-left-color:#16a34a}
+.diag{margin-top:16px} .diag ul{margin:0;padding:0 12px 10px 30px;font-size:.82rem;color:var(--cinza)}
+.torrada{position:fixed;left:12px;right:12px;bottom:14px;z-index:40;max-width:560px;margin:0 auto;background:#14532d;color:#fff;padding:12px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,.35);font-weight:600}
+.torrada.erro{background:#991b1b}
+a.acao,button.acao{border:0;background:transparent;color:#1d4ed8;text-decoration:underline;cursor:pointer;padding:0;font-size:inherit}
 details{border:1px solid var(--linha);border-radius:8px;margin:8px 0;background:#fff}
 summary{cursor:pointer;padding:10px 12px;font-weight:600;color:var(--azul)}
 details .rolagem{padding:0 8px 8px}
 footer{color:var(--suave);font-size:.74rem;padding:0 0 24px}
 [hidden]{display:none!important}
 @media print{
-  header,.mapa,.abas,.chips,#aba-pontos{display:none!important}
+  header,.mapa,.abas,.chips,#aba-pontos,#aba-lancar,.torrada,.so-tela{display:none!important}
   body{background:#fff;font-size:11px}
   .painel{border:0;padding:0}
   #aba-km{display:block!important}
@@ -151,12 +187,15 @@ footer{color:var(--suave);font-size:.74rem;padding:0 0 24px}
   <div class="abas" role="tablist">
     <button type="button" role="tab" id="tab-km" aria-controls="aba-km" aria-selected="true">Km a km</button>
     <button type="button" role="tab" id="tab-pontos" aria-controls="aba-pontos" aria-selected="false">Pontos principais</button>
+    <button type="button" role="tab" id="tab-lancar" aria-controls="aba-lancar" aria-selected="false">Lançar</button>
   </div>
   <main class="painel">
     <div id="aba-km" role="tabpanel" aria-labelledby="tab-km"></div>
     <div id="aba-pontos" role="tabpanel" aria-labelledby="tab-pontos" hidden></div>
+    <div id="aba-lancar" role="tabpanel" aria-labelledby="tab-lancar" hidden></div>
   </main>
   <footer id="rodape"></footer>
+  <div id="aviso" class="torrada" role="status" aria-live="polite" hidden></div>
 </div>
 
 <script>
@@ -213,10 +252,11 @@ function irPara(km) {
   try { history.replaceState(null, "", "#km=" + E.km); } catch (e) { /* arquivo local */ }
 }
 function mostrarAba(nome) {
-  for (const n of ["km", "pontos"]) {
+  for (const n of ["km", "pontos", "lancar"]) {
     $("#aba-" + n).hidden = n !== nome;
     $("#tab-" + n).setAttribute("aria-selected", String(n === nome));
   }
+  $(".mapa").hidden = nome === "lancar";       // no formulário o mapa só atrapalha a rolagem
 }
 function montarNav() {
   $("#t-trecho").textContent = D.meta.trecho;
@@ -247,6 +287,7 @@ function montarNav() {
   ir.addEventListener("change", () => { if (ir.value !== "") irPara(ir.value); });
   $("#tab-km").addEventListener("click", () => mostrarAba("km"));
   $("#tab-pontos").addEventListener("click", () => mostrarAba("pontos"));
+  $("#tab-lancar").addEventListener("click", () => { mostrarAba("lancar"); desenharLancar(); });
   document.addEventListener("keydown", ev => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
     if (ev.key === "ArrowLeft") irPara(E.km - 1);
@@ -386,7 +427,8 @@ function secaoDefeitos(defs) {
     tabela(cab, vis.map(d => h("tr", {id: "d" + d.i},
       h("td", {class: "num", style: "white-space:nowrap"}, km3(d[0]),
         d[7] != null && d[8] != null ? [" ", h("a", {href: `https://www.google.com/maps?q=${d[7]},${d[8]}`, target: "_blank",
-          rel: "noopener", title: "Abrir no mapa"}, "mapa")] : null),
+          rel: "noopener", title: "Abrir no mapa"}, "mapa")] : null,
+        " ", h("button", {type: "button", class: "acao so-tela", title: "Lançar neste ponto", onclick: () => abrirLancar(d[0].toFixed(3), d[10] || "LP")}, "lançar")),
       temLinha ? h("td", {}, d[10] || "—") : null,
       h("td", {}, d[1] || "—", d[9] ? [" ", h("span", {class: "selo alerta"}, "Vagão pede < 35 km/h, sem restrição")] : null),
       h("td", {}, d[2] || "—"), h("td", {}, d[3] || "—"), h("td", {class: "n num"}, nf(d[5])), h("td", {}, d[6] || "—")))),
@@ -416,9 +458,11 @@ function desenharKm(manterRolagem) {
   const a = Math.max(k, D.meta.km[0]), b = Math.min(k + 1, D.meta.km[1]);
   const gTop = Object.entries(defs.reduce((o, d) => (o[d[2] || "—"] = (o[d[2] || "—"] || 0) + 1, o), {})).sort((x, y) => y[1] - x[1])[0];
   const nAntt = restr.filter(antt).length;
+  const lancDoKm = MEM.itens.filter(x => Math.floor(x.km) === k).sort((x, y) => x.km - y.km);
   alvo.replaceChildren(...lista(
     h("div", {class: "cab"}, h("h2", {class: "num"}, `km ${k}`),
-      h("small", {class: "num"}, `${km3(a)} a ${km3(b)} · SB ${sbsDoKm(a, b) || "—"}`)),
+      h("small", {class: "num"}, `${km3(a)} a ${km3(b)} · SB ${sbsDoKm(a, b) || "—"}`),
+      h("button", {type: "button", class: "bt mini so-tela", onclick: () => abrirLancar(k, "LP")}, "+ Lançar neste km")),
     h("div", {class: "selos"}, selosDoKm(k, restr, eqs)),
     h("div", {class: "cartoes"},
       h("div", {class: "cartao"}, h("span", {}, "Defeitos ativos"), h("b", {class: "num"}, nf(defs.length)),
@@ -435,6 +479,8 @@ function desenharKm(manterRolagem) {
     h("h3", {}, "Defeitos ativos ", h("small", {}, `(${defs.length})`)), secaoDefeitos(defs),
     h("h3", {}, "Inspeção de campo ", h("small", {}, `(${insp.length})`)),
     insp.length ? h("div", {class: "insp"}, insp.map(cardInspecao)) : h("p", {class: "vazio"}, "Sem registro de inspeção neste km."),
+    lancDoKm.length ? [h("h3", {}, "Lançados neste aparelho ", h("small", {}, `(${lancDoKm.length})`)),
+      h("div", {class: "insp"}, lancDoKm.map(x => cartaoLancamento(x, true)))] : null,
   ));
   $("#i-km").value = k;
   $("#b-ant").disabled = k <= KM_A; $("#b-prox").disabled = k >= KM_B;
@@ -485,9 +531,499 @@ function desenharPontos() {
   ));
 }
 
+// ---------- lançamento de campo ----------
+// Um lançamento = uma futura nota SAP. Tudo fica no aparelho (localStorage) até gerar o Excel.
+// A chave é fixa de propósito: baixar um Guia novo (outra versão ou outra base) não apaga nada.
+const CHAVE = "sentinel.itp.coleta";
+const L = D.lancar;
+const MEM = {resp: {}, seq: 0, itens: []};
+let ARMAZENA = true;                      // false = navegador não deixa gravar (fica só na memória da página)
+let RECUPERADO = null;                    // chave onde ficou a cópia de dados que não deu para ler
+function lerGuardado() {
+  const t = localStorage.getItem(CHAVE);
+  if (!t) return {resp: {}, seq: 0, itens: []};
+  const o = JSON.parse(t);
+  if (!o || typeof o !== "object" || !Array.isArray(o.itens)) throw new Error("formato");
+  o.itens = o.itens.filter(x => x && x.id && typeof x.km === "number" && x.resp);
+  return {resp: o.resp && typeof o.resp === "object" ? o.resp : {}, seq: Number(o.seq) || o.itens.length, itens: o.itens};
+}
+function carregarMem() {
+  try {
+    localStorage.setItem(CHAVE + ".teste", "1"); localStorage.removeItem(CHAVE + ".teste");
+  } catch (e) { ARMAZENA = false; return; }
+  try { Object.assign(MEM, lerGuardado()); } catch (e) {
+    // dado ilegível: não sobrescreve — guarda o texto original numa chave à parte e avisa
+    try { RECUPERADO = CHAVE + ".recuperar." + Date.now(); localStorage.setItem(RECUPERADO, localStorage.getItem(CHAVE)); } catch (e2) { /* sem espaço */ }
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcional */ }
+}
+function gravarMem() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(MEM)); ARMAZENA = true; } catch (e) { ARMAZENA = false; }
+  atualizarContador();
+  return ARMAZENA;
+}
+window.addEventListener("storage", ev => {     // outra aba deste navegador gravou: usa o que ela gravou
+  if (ev.key !== CHAVE) return;
+  try { Object.assign(MEM, lerGuardado()); } catch (e) { return; }
+  atualizarContador();
+  if (!$("#aba-lancar").hidden) desenharLancar(); else if (!$("#aba-km").hidden) desenharKm(true);
+});
+const pendentes = () => MEM.itens.filter(x => !x.exportado);
+function atualizarContador() {
+  const n = pendentes().length;
+  $("#tab-lancar").textContent = n ? `Lançar (${n})` : "Lançar";
+}
+
+const num = t => { const s = String(t == null ? "" : t).trim().replace(",", "."); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; };
+const p2 = n => String(n).padStart(2, "0");
+const dataBR = d => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`;
+const horaBR = d => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const FAMILIAS = [...new Set(L.cat.map(c => c.f))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+const ANOM = Object.fromEntries(L.cat.map(c => [c.c, c]));
+const MEDIDAS = "__medidas";              // opção "Medidas de geometria (mm)" da família Geometria
+const GEO_DO_COD = cod => L.geo.find(g => g.cod === cod && g.par);
+
+// SB, pátio, equipamento SIV, curva/tangente, VMA e classe de velocidade a partir do km + linha
+function localDoKm(km, linha) {
+  const o = {sb: null, patio: null, siv: null, ativo: null, raio: null, vma: null, classe: null};
+  if (km == null) return o;
+  const s = D.sb.find(x => km >= x.a && km < x.b) || (D.sb.length && Math.abs(km - D.sb[D.sb.length - 1].b) < 1e-6 ? D.sb[D.sb.length - 1] : null);
+  o.sb = s ? s.sb : null;
+  const pt = D.pat.find(x => km >= x.a && km <= x.b);
+  o.patio = pt ? pt.c : (o.sb ? o.sb.split("-")[0] : null);     // fora de pátio: 1ª estação da SB
+  const e = D.eq.find(x => x.l === linha && km >= x.a && km <= x.b);
+  if (e) { o.siv = e.e; o.ativo = e.geo && e.geo !== "—" ? e.geo.toUpperCase() : null; o.raio = e.raio; }
+  const p = D.perfil.find(x => km >= x[0] && km <= x[1]);
+  o.vma = p ? p[2] : null;
+  o.classe = o.vma == null ? null : (L.lim.classes.find(c => o.vma >= c.a && o.vma <= c.b) || null);
+  return o;
+}
+// Medida × limite da classe. Bitola aceita a medida inteira (1634) ou só o desvio (34).
+function avaliar(g, valor, classe) {
+  let d = Math.abs(valor);
+  if (g.k === "bitola_aberta" || g.k === "bitola_fechada") {
+    const aberta = g.k === "bitola_aberta";
+    if (valor >= 1000) {                          // medida inteira: o sinal diz se é aberta ou fechada
+      d = aberta ? valor - L.nominal : L.nominal - valor;
+      if (d < 0) return {desvio: -d, lim: null, fora: null, sug: null,
+        troca: `Medida ${aberta ? "abaixo" : "acima"} de ${nf(L.nominal)} mm: use o campo Bitola ${aberta ? "fechada" : "aberta"}.`};
+    }
+  }
+  const par = g.par ? L.lim.par[g.par] : null;
+  const lim = par && classe ? par[classe.c] : null;
+  if (lim == null) return {desvio: d, lim: null, fora: null, sug: null};
+  const c1 = L.lim.classes.length ? par[L.lim.classes[0].c] : null;
+  const fora = d > lim;
+  return {desvio: d, lim, fora, sug: !fora ? null : (c1 != null && d > c1 ? L.regra.c1 : L.regra.classe)};
+}
+
+// ----- formulário -----
+let F = null;                             // estado do formulário aberto
+function novoF(km, linha) {
+  return {id: null, rasc: "L" + Date.now().toString(36).toUpperCase(), km: km == null ? "" : String(km).replace(".", ","), kmf: "",
+          linha: linha || "LP", fam: "", cod: "", qtd: "1", med: "", prio: "", sug: null, texto: "",
+          lat: null, lon: null, acc: null, fotos: [], geo: {}};
+}
+function abrirLancar(km, linha) {
+  F = novoF(km, linha);
+  mostrarAba("lancar");
+  desenharLancar();
+  window.scrollTo({top: 0});
+}
+function aviso(texto, erro) {
+  const a = $("#aviso");
+  a.textContent = texto; a.className = "torrada" + (erro ? " erro" : ""); a.hidden = false;
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.hidden = true; }, erro ? 6000 : 3000);
+}
+function campo(rot, el, dica) {
+  return h("label", {class: "campo"}, h("span", {}, rot), el, dica ? h("small", {}, dica) : null);
+}
+function botoes(opcoes, atual, aoEscolher, classe) {
+  return h("div", {class: "seg " + (classe || ""), role: "group"}, opcoes.map(o => h("button", {type: "button",
+    "aria-pressed": String(o === atual), onclick: () => aoEscolher(o)}, o)));
+}
+function blocoResponsavel() {
+  const r = MEM.resp, ok = !!(r.nome && r.nome.trim());
+  const i = (k, tipo, ex) => h("input", {type: "text", inputmode: tipo || "text", value: r[k] || "", placeholder: ex || "",
+    oninput: ev => { MEM.resp[k] = ev.target.value; }, onchange: () => gravarMem()});
+  return h("details", {class: "resp", open: !ok},
+    h("summary", {}, ok ? `Responsável: ${r.nome}` + (r.mat ? ` · matrícula ${r.mat}` : "") : "Quem está lançando? (preencha uma vez)"),
+    h("div", {class: "grade"},
+      campo("Nome(s) — vai em todo lançamento", i("nome", "text", "Marcos e Adriana")),
+      campo("Matrícula", i("mat", "numeric", "99006426")),
+      campo("Equipe", i("equipe", "text", L.fixos.equipe)),
+      campo("Sigla da coordenação (coluna Title)", i("sigla", "text", "GVP.SP.PJU"))));
+}
+function infoLocal() {
+  const km = num(F.km), o = localDoKm(km, F.linha), alvo = $("#l-info");
+  if (!alvo) return o;
+  const fora = km != null && (km < D.meta.km[0] || km > D.meta.km[1]);
+  alvo.className = "info" + (fora ? " erro" : "");
+  alvo.replaceChildren(...lista(km == null ? "Digite o km para preencher SB, pátio e equipamento." :
+    fora ? `Km fora do trecho (${nf(D.meta.km[0], 1)} a ${nf(D.meta.km[1], 1)}).` : [
+      h("b", {}, `SB ${o.sb || "—"}`), ` · pátio ${o.patio || "—"} · `, o.siv || "sem equipamento SIV nesta linha",
+      o.ativo ? ` · ${o.ativo.toLowerCase()}` + (o.raio ? ` R ${nf(o.raio)} m` : "") : "",
+      h("br"), o.classe ? `VMA ${nf(o.vma)} km/h → classe ${o.classe.c} (${o.classe.a}–${o.classe.b} km/h)` : "Sem VMA neste km: geometria sem limite automático."]));
+  return o;
+}
+function selecionarPrio(p) { F.prio = p; desenharPrio(); }
+function desenharPrio() {
+  const alvo = $("#l-prio");
+  if (!alvo) return;
+  alvo.replaceChildren(botoes(L.prioridades, F.prio, selecionarPrio, "prio"),
+    h("small", {}, F.sug ? `Sugerida pela medida: ${F.sug}. Confirme ou troque.` : "Escolha a prioridade."));
+}
+// uma medida avulsa (anomalia GE com parâmetro): mostra limite e sugere a prioridade
+function dicaMedida() {
+  const alvo = $("#l-med-dica"), g = GEO_DO_COD(F.cod), v = num(F.med);
+  if (!alvo) return;
+  const o = localDoKm(num(F.km), F.linha);
+  if (!g || v == null) { alvo.textContent = g && o.classe ? `Limite da classe ${o.classe.c}: ${nf(L.lim.par[g.par] && L.lim.par[g.par][o.classe.c])} mm` : ""; return; }
+  const r = avaliar(g, v, o.classe);
+  if (!r.sug && F.sug) { F.sug = null; desenharPrio(); }           // a medida mudou: a sugestão antiga não vale mais
+  alvo.textContent = r.troca ? r.troca : r.lim == null ? "Sem limite para este km." :
+    `${nf(r.desvio, 1)} mm × limite ${nf(r.lim)} mm (classe ${o.classe.c}) — ` + (r.fora ? "FORA do limite" : "dentro do limite");
+  alvo.className = r.fora || r.troca ? "fora" : "";
+  if (r.sug && F.sug !== r.sug) { F.sug = r.sug; F.prio = r.sug; desenharPrio(); }
+}
+function gradeGeometria() {
+  const o = localDoKm(num(F.km), F.linha);
+  return h("div", {class: "geo", id: "l-geo"},
+    h("p", {class: "vazio"}, o.classe ? `Limites da classe ${o.classe.c} (VMA ${nf(o.vma)} km/h). Só o que passar do limite vira lançamento.` :
+      "Sem VMA neste km: não dá para comparar com o limite. Preencha e escolha a prioridade."),
+    L.geo.map(g => {
+      const st = F.geo[g.k] = F.geo[g.k] || {v: "", prio: ""};
+      const par = g.par ? L.lim.par[g.par] : null, lim = par && o.classe ? par[o.classe.c] : null;
+      const saida = h("small", {});
+      const sel = h("select", {"aria-label": "Prioridade de " + g.rot, onchange: ev => { st.prio = ev.target.value; }},
+        h("option", {value: ""}, "prioridade…"), L.prioridades.map(p => h("option", {value: p}, p)));
+      const atualizar = () => {
+        const v = num(st.v);
+        if (v == null) { saida.textContent = lim == null ? "sem limite na tabela" : `limite ${nf(lim)} mm`; saida.className = ""; sel.hidden = true; return; }
+        const r = avaliar(g, v, o.classe);
+        if (r.troca) { saida.textContent = r.troca; saida.className = "fora"; sel.hidden = true; st.sug = null; return; }
+        if (r.fora === false) { saida.textContent = `${nf(r.desvio, 1)} mm · dentro do limite (${nf(r.lim)} mm) — não gera lançamento`; saida.className = "dentro"; sel.hidden = true; st.sug = null; return; }
+        saida.textContent = r.fora ? `${nf(r.desvio, 1)} mm · FORA do limite (${nf(r.lim)} mm)` : `${nf(r.desvio, 1)} mm · sem limite: escolha a prioridade`;
+        saida.className = r.fora ? "fora" : "";
+        if (r.sug && st.sug !== r.sug) { st.sug = r.sug; st.prio = r.sug; }
+        sel.hidden = false; sel.value = st.prio || "";
+      };
+      const ent = h("input", {type: "text", inputmode: "decimal", value: st.v, placeholder: "mm", "aria-label": g.rot + " em mm",
+        oninput: ev => { st.v = ev.target.value; atualizar(); }});
+      atualizar();
+      return h("div", {class: "medida"}, h("span", {}, g.rot, h("em", {}, " " + g.cod)), ent, sel, saida);
+    }));
+}
+function desenharAnomalia() {
+  const alvo = $("#l-anom");
+  if (!alvo) return;
+  const itens = L.cat.filter(c => c.f === F.fam);
+  const sel = h("select", {onchange: ev => { F.cod = ev.target.value; F.sug = null; desenharDetalhe(); }},
+    h("option", {value: ""}, F.fam ? "Escolha a anomalia…" : "Escolha a família primeiro"),
+    F.fam === "Geometria" && !F.id ? h("option", {value: MEDIDAS}, "Medidas de geometria (mm) — compara com o limite") : null,
+    itens.map(c => h("option", {value: c.c}, `${c.d} · ${c.c}`)));
+  sel.value = F.cod;
+  alvo.replaceChildren(sel);
+  desenharDetalhe();
+}
+function desenharDetalhe() {
+  const alvo = $("#l-detalhe");
+  if (!alvo) return;
+  if (F.cod === MEDIDAS) { alvo.replaceChildren(gradeGeometria()); $("#l-prio-bloco").hidden = true; return; }
+  $("#l-prio-bloco").hidden = false;
+  const g = GEO_DO_COD(F.cod);
+  alvo.replaceChildren(...lista(
+    h("div", {class: "grade"},
+      campo(F.fam === "Dormente" ? "Quantidade de dormentes" : "Quantidade",
+        h("input", {type: "text", inputmode: "numeric", value: F.qtd, oninput: ev => { F.qtd = ev.target.value; }})),
+      F.fam === "Geometria" ? campo("Medida (mm)", h("input", {type: "text", inputmode: "decimal", value: F.med, placeholder: "mm",
+        oninput: ev => { F.med = ev.target.value; dicaMedida(); }}), " ") : null),
+    F.fam === "Geometria" ? h("small", {id: "l-med-dica"}) : null));
+  if (g) dicaMedida();
+  desenharPrio();
+}
+function pedirGps() {
+  const st = $("#l-gps");
+  if (!navigator.geolocation) { st.textContent = "Este navegador não tem GPS disponível para a página."; return; }
+  st.textContent = "Buscando o GPS… (pode levar alguns segundos)";
+  navigator.geolocation.getCurrentPosition(p => {
+    F.lat = +p.coords.latitude.toFixed(6); F.lon = +p.coords.longitude.toFixed(6); F.acc = Math.round(p.coords.accuracy);
+    MEM.resp.gps = true; gravarMem(); textoGps();
+  }, e => {
+    st.textContent = ({1: "Permissão de localização negada. Libere nas permissões do Chrome ou siga sem GPS.",
+      2: "GPS sem sinal agora. Tente de novo a céu aberto ou siga sem GPS.", 3: "O GPS demorou demais. Tente de novo."})[e.code] ||
+      "Não foi possível ler o GPS: " + e.message;
+  }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+}
+function textoGps() {
+  const st = $("#l-gps");
+  if (st) st.textContent = F.lat == null ? "Sem GPS neste lançamento." : `GPS: ${F.lat}, ${F.lon} (± ${F.acc} m)`;
+}
+function baixar(blob, nome) {
+  const a = h("a", {href: URL.createObjectURL(blob), download: nome, style: "display:none"});
+  document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+// Foto tirada pelo formulário: o Chrome não a guarda na galeria com nome conhecido, então a página
+// salva uma cópia em Downloads com o nome que vai no Excel. Foto escolhida da galeria mantém o nome dela.
+function receberFotos(ev, copiar) {
+  const km = num(F.km);
+  [...ev.target.files].forEach(f => {
+    let nome = f.name;
+    if (copiar) {
+      const ext = (/\.([A-Za-z0-9]{2,5})$/.exec(f.name) || [0, "jpg"])[1].toLowerCase();
+      nome = `ITP_km${km == null ? "sem-km" : km.toFixed(3).replace(".", "-")}_${F.linha}_${F.id || F.rasc}_${F.fotos.length + 1}.${ext}`;
+      baixar(f, nome);
+    }
+    F.fotos.push(nome);
+  });
+  ev.target.value = "";
+  desenharFotos();
+}
+function desenharFotos() {
+  const alvo = $("#l-fotos");
+  if (!alvo) return;
+  alvo.replaceChildren(...lista(F.fotos.length ? F.fotos.map((n, i) => h("span", {class: "selo"}, n, " ",
+    h("button", {type: "button", class: "x", "aria-label": "Tirar a foto " + n + " do lançamento",
+      onclick: () => { F.fotos.splice(i, 1); desenharFotos(); }}, "×"))) : h("small", {}, "Nenhuma foto.")));
+}
+function desenharLancar() {
+  if (!F) F = novoF(E.km, "LP");
+  const alvo = $("#aba-lancar"), editando = !!F.id;
+  const ent = (k, modo, ex, extra) => h("input", Object.assign({type: "text", inputmode: modo, value: F[k], placeholder: ex || "",
+    oninput: ev => { F[k] = ev.target.value; if (k === "km") { infoLocal(); if (F.cod === MEDIDAS) desenharDetalhe(); else dicaMedida(); } }}, extra || {}));
+  const fam = h("select", {onchange: ev => { F.fam = ev.target.value; F.cod = F.fam === "Geometria" && !F.id ? MEDIDAS : ""; F.sug = null; desenharAnomalia(); }},
+    h("option", {value: ""}, "Escolha a família…"), FAMILIAS.map(f => h("option", {value: f}, f)));
+  fam.value = F.fam;
+  alvo.replaceChildren(...lista(
+    h("div", {class: "alerta-local" + (ARMAZENA ? "" : " grave"), role: "note"}, ARMAZENA ?
+      "Os lançamentos ficam guardados só neste aparelho e neste navegador. Eles só saem daqui quando você gera o Excel: não limpe os dados do Chrome antes disso." :
+      "ATENÇÃO: este navegador não deixou guardar os lançamentos. Eles se perdem se a página fechar — gere o Excel antes de sair."),
+    RECUPERADO ? h("div", {class: "alerta-local grave", role: "alert"},
+      "Havia lançamentos guardados que não deu para ler. Uma cópia ficou neste aparelho (" + RECUPERADO + "): avise o suporte antes de limpar os dados do navegador.") : null,
+    blocoResponsavel(),
+    h("h3", {class: "sem-linha"}, editando ? "Editar lançamento" : "Novo lançamento"),
+    h("div", {class: "grade"},
+      campo("Km (ex.: 285,340)", ent("km", "decimal", "285,340", {id: "l-km"})),
+      campo("Km fim (se for um trecho)", ent("kmf", "decimal", "igual ao km")),
+      h("div", {class: "campo"}, h("span", {}, "Linha"), botoes(["LP", "LD"], F.linha, v => { F.linha = v; desenharLancar(); }))),
+    h("div", {id: "l-info", class: "info"}),
+    h("div", {class: "grade"}, campo("Família", fam), h("div", {class: "campo"}, h("span", {}, "Anomalia"), h("div", {id: "l-anom"}))),
+    h("div", {id: "l-detalhe"}),
+    h("div", {class: "campo", id: "l-prio-bloco"}, h("span", {}, "Prioridade"), h("div", {id: "l-prio"})),
+    campo("Observação (o que foi visto, acesso, material no local…)",
+      h("textarea", {rows: "3", oninput: ev => { F.texto = ev.target.value; }}, F.texto)),
+    h("div", {class: "grade"},
+      h("div", {class: "campo"}, h("span", {}, "Localização (GPS)"),
+        h("button", {type: "button", class: "bt", onclick: pedirGps}, "Usar o GPS do celular"), h("small", {id: "l-gps"})),
+      h("div", {class: "campo"}, h("span", {}, "Fotos (ficam no celular; o Excel leva o nome)"),
+        h("div", {class: "linha-bt"},
+          h("label", {class: "bt"}, "Tirar foto", h("input", {type: "file", accept: "image/*", capture: "environment", hidden: true,
+            onchange: ev => receberFotos(ev, true)})),
+          h("label", {class: "bt claro"}, "Escolher da galeria", h("input", {type: "file", accept: "image/*", multiple: true, hidden: true,
+            onchange: ev => receberFotos(ev, false)}))),
+        h("div", {id: "l-fotos", class: "selos"}))),
+    h("div", {class: "linha-bt acoes"},
+      h("button", {type: "button", class: "bt forte", onclick: salvarLancamento}, editando ? "Salvar alterações" : "Salvar lançamento"),
+      h("button", {type: "button", class: "bt claro", onclick: () => { F = novoF(null, F.linha); desenharLancar(); }}, editando ? "Cancelar edição" : "Limpar")),
+    blocoLista(),
+    blocoDiagnostico(),
+  ));
+  infoLocal(); desenharAnomalia(); textoGps(); desenharFotos();
+  if (!editando && MEM.resp.gps && F.lat == null && navigator.geolocation) pedirGps();     // já permitiu antes: pega sozinho
+}
+function salvarLancamento() {
+  const r = MEM.resp, km = num(F.km), kmf = F.kmf.trim() === "" ? km : num(F.kmf);
+  const erro = t => { aviso(t, true); return false; };
+  if (!r.nome || !r.nome.trim()) { $(".resp").open = true; return erro("Preencha o nome do responsável."); }
+  if (km == null || km < D.meta.km[0] || km > D.meta.km[1]) return erro(`Informe um km entre ${nf(D.meta.km[0], 1)} e ${nf(D.meta.km[1], 1)}.`);
+  if (kmf == null || kmf < km || kmf > D.meta.km[1]) return erro("Km fim inválido: deixe vazio ou use um km igual ou maior que o inicial.");
+  if (!F.fam || !F.cod) return erro("Escolha a família e a anomalia.");
+  const o = localDoKm(km, F.linha), agora = new Date().toISOString();
+  const base = {km, kmf, linha: F.linha, sb: o.sb, patio: o.patio, siv: o.siv, ativo: o.ativo, vma: o.vma,
+    classe: o.classe ? o.classe.c : null, texto: F.texto.trim(), lat: F.lat, lon: F.lon, acc: F.acc, fotos: F.fotos.slice(),
+    resp: {nome: r.nome.trim(), mat: (r.mat || "").trim(), equipe: (r.equipe || "").trim() || L.fixos.equipe, sigla: (r.sigla || "").trim()},
+    base: D.meta.base, exportado: null};
+  const novos = [];
+  if (F.cod === MEDIDAS) {
+    for (const g of L.geo) {
+      const st = F.geo[g.k], v = st ? num(st.v) : null;
+      if (v == null) continue;
+      const a = avaliar(g, v, o.classe);
+      if (a.troca) return erro(a.troca);
+      if (a.fora === false) continue;                               // dentro do limite: não gera lançamento
+      if (!st.prio) return erro(`Escolha a prioridade de "${g.rot}".`);
+      const c = ANOM[g.cod] || {d: g.rot, f: "Geometria"};
+      novos.push(Object.assign({}, base, {fam: "Geometria", cod: g.cod, anom: c.d, prio: st.prio, sug: a.sug, qtd: "1",
+        par: g.rot, med: +a.desvio.toFixed(1), lim: a.lim}));
+    }
+    if (!novos.length) return erro("Nenhuma medida fora do limite: nada para lançar.");
+  } else {
+    if (!F.prio) return erro("Escolha a prioridade.");
+    const q = num(F.qtd);
+    if (q == null || q <= 0) return erro("Informe a quantidade.");
+    const g = GEO_DO_COD(F.cod), v = num(F.med), a = g && v != null ? avaliar(g, v, o.classe) : null;
+    if (a && a.troca) return erro(a.troca);
+    novos.push(Object.assign({}, base, {fam: F.fam, cod: F.cod, anom: ANOM[F.cod] ? ANOM[F.cod].d : F.cod, prio: F.prio, sug: F.sug,
+      qtd: String(q), par: g && v != null ? g.rot : null, med: v == null ? null : +(a ? a.desvio : v).toFixed(1), lim: a ? a.lim : null}));
+  }
+  if (F.id) {
+    const i = MEM.itens.findIndex(x => x.id === F.id);
+    if (i >= 0) MEM.itens[i] = Object.assign({}, MEM.itens[i], novos[0], {editado: agora});      // volta a ficar pendente
+  } else {
+    novos.forEach((n, i) => { MEM.seq += 1; MEM.itens.push(Object.assign(n, {id: `${F.rasc}${novos.length > 1 ? "-" + (i + 1) : ""}`, n: MEM.seq, criado: agora})); });
+  }
+  const ok = gravarMem();
+  const kmMantido = F.km, linha = F.linha;
+  F = novoF(null, linha); F.km = kmMantido;                         // mesmo km: costuma ter mais de um defeito no ponto
+  desenharLancar();
+  aviso(ok ? `Salvo. ${pendentes().length} lançamento(s) para exportar.` : "Salvo só na memória desta página — gere o Excel antes de fechar.", !ok);
+  return true;
+}
+function editarLancamento(id) {
+  const x = MEM.itens.find(i => i.id === id);
+  if (!x) return;
+  F = Object.assign(novoF(x.km, x.linha), {id: x.id, kmf: x.kmf != null && x.kmf !== x.km ? String(x.kmf).replace(".", ",") : "",
+    fam: x.fam, cod: x.cod, qtd: x.qtd || "1", med: x.med == null ? "" : String(x.med).replace(".", ","), prio: x.prio, sug: x.sug || null,
+    texto: x.texto || "", lat: x.lat, lon: x.lon, acc: x.acc, fotos: (x.fotos || []).slice()});
+  mostrarAba("lancar"); desenharLancar(); window.scrollTo({top: 0});
+}
+function excluirLancamento(id) {
+  const x = MEM.itens.find(i => i.id === id);
+  if (!x || !confirm(`Excluir o lançamento do km ${km3(x.km)} (${x.anom})? Não dá para desfazer.`)) return;
+  MEM.itens = MEM.itens.filter(i => i.id !== id);
+  gravarMem(); desenharLancar(); if (!$("#aba-km").hidden) desenharKm(true);
+}
+function cartaoLancamento(x, comAcoes) {
+  return h("div", {class: "card lanc p" + (x.prio || "")[0]},
+    h("b", {class: "num"}, `km ${km3(x.km)}` + (x.kmf != null && x.kmf !== x.km ? ` a ${km3(x.kmf)}` : "") + ` · ${x.linha}`), " ",
+    h("span", {class: "selo " + (x.exportado ? "" : "antt")}, x.exportado ? "exportado" : "pendente"),
+    h("p", {}, `${x.anom} · ${x.cod}`),
+    h("small", {}, `${x.prio} · ` + (x.med != null ? `${nf(x.med, 1)} mm` + (x.lim != null ? ` (limite ${nf(x.lim)} mm, classe ${x.classe})` : "") : `quantidade ${x.qtd}`)),
+    h("small", {}, `SB ${x.sb || "—"}` + (x.siv ? ` · ${x.siv}` : "") + (x.lat != null ? " · com GPS" : "") + (x.fotos && x.fotos.length ? ` · ${x.fotos.length} foto(s)` : "")),
+    x.texto ? h("small", {}, x.texto) : null,
+    h("small", {}, `${x.resp.nome} · ${dataBR(new Date(x.criado))} ${horaBR(new Date(x.criado))}`),
+    comAcoes ? h("div", {class: "linha-bt"},
+      h("button", {type: "button", class: "bt claro", onclick: () => editarLancamento(x.id)}, "Editar"),
+      h("button", {type: "button", class: "bt claro perigo", onclick: () => excluirLancamento(x.id)}, "Excluir")) : null);
+}
+function blocoLista() {
+  const pend = pendentes(), exp = MEM.itens.length - pend.length;
+  const ordem = MEM.itens.slice().sort((a, b) => (a.exportado ? 1 : 0) - (b.exportado ? 1 : 0) || b.n - a.n);
+  const todos = h("input", {type: "checkbox", id: "l-todos"});
+  return h("section", {class: "lista-lanc"},
+    h("h3", {}, "Lançamentos neste aparelho ", h("small", {}, `(${pend.length} para exportar · ${exp} já exportados)`)),
+    MEM.itens.length ? [
+      h("div", {class: "linha-bt"},
+        h("button", {type: "button", class: "bt forte", onclick: () => gerarExcel(!!($("#l-todos") && $("#l-todos").checked))}, `Gerar Excel (${pend.length})`),
+        exp ? h("label", {class: "marca"}, todos, " incluir os já exportados") : null),
+      h("div", {class: "insp"}, ordem.map(x => cartaoLancamento(x, true)))] :
+      h("p", {class: "vazio"}, "Nenhum lançamento ainda."));
+}
+function blocoDiagnostico() {
+  const linha = (rot, ok, txt) => h("li", {}, h("b", {}, rot + ": "), h("span", {class: ok ? "dentro" : "fora"}, txt));
+  return h("details", {class: "diag"}, h("summary", {}, "Diagnóstico do aparelho"),
+    h("ul", {},
+      linha("Guardar lançamentos", ARMAZENA, ARMAZENA ? "funcionando" : "bloqueado neste navegador"),
+      linha("GPS", !!navigator.geolocation, navigator.geolocation ? "disponível (pede permissão no 1º uso)" : "indisponível"),
+      linha("Página segura", window.isSecureContext, window.isSecureContext ? "sim" : "não — o Chrome pode recusar o GPS em arquivo aberto do aparelho"),
+      linha("Lista de anomalias", L.origem === "notas", L.origem === "notas" ? `${L.cat.length} anomalias das notas do SAP` :
+        "lista reserva (glossário) — a consulta às notas falhou ao gerar este Guia"),
+      h("li", {}, h("b", {}, "Aberto por: "), location.protocol.replace(":", "")),
+      h("li", {}, h("b", {}, "Guia: "), `base ${D.meta.base || "—"} · gerado em ${D.meta.gerado} · v${D.meta.versao || "—"}`)));
+}
+
+// ----- Excel (.xlsx) sem biblioteca: XML + ZIP sem compressão -----
+const TAB_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = TAB_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(arquivos) {
+  const cod = new TextEncoder(), u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const d = new Date(), hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dia = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const partes = [], central = []; let pos = 0;
+  for (const a of arquivos) {
+    const nome = cod.encode(a.nome), dados = cod.encode(a.texto), crc = crc32(dados), n = dados.length;
+    const comum = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(hora), ...u16(dia), ...u32(crc), ...u32(n), ...u32(n), ...u16(nome.length), ...u16(0)];
+    const cab = new Uint8Array([0x50, 0x4B, 3, 4, ...comum]);
+    partes.push(cab, nome, dados);
+    central.push(new Uint8Array([0x50, 0x4B, 1, 2, ...u16(20), ...comum, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(pos)]), nome);
+    pos += cab.length + nome.length + n;
+  }
+  const tam = central.reduce((s, x) => s + x.length, 0);
+  const fim = new Uint8Array([0x50, 0x4B, 5, 6, ...u16(0), ...u16(0), ...u16(arquivos.length), ...u16(arquivos.length), ...u32(tam), ...u32(pos), ...u16(0)]);
+  return new Blob([...partes, ...central, fim], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+const xml = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const colXlsx = i => { let s = ""; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+function planilha(cab, linhas) {
+  const cel = (v, l, c, est) => v == null || v === "" ? "" : typeof v === "number" && Number.isFinite(v) ?
+    `<c r="${colXlsx(c)}${l}"${est}><v>${v}</v></c>` : `<c r="${colXlsx(c)}${l}" t="inlineStr"${est}><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+  const larg = cab.map((t, c) => Math.min(60, Math.max(String(t).length + 2, ...linhas.map(r => String(r[c] == null ? "" : r[c]).split("\n").reduce((m, x) => Math.max(m, x.length), 0) + 2))));
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    "<cols>" + larg.map((w, c) => `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"/>`).join("") + "</cols><sheetData>" +
+    `<row r="1">${cab.map((t, c) => cel(t, 1, c, ' s="1"')).join("")}</row>` +
+    linhas.map((r, i) => `<row r="${i + 2}">${r.map((v, c) => cel(v, i + 2, c, ' s="2"')).join("")}</row>`).join("") + "</sheetData></worksheet>";
+}
+function xlsx(abas) {         // abas: [{nome, cab, linhas}]
+  const P = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = "http://schemas.openxmlformats.org/";
+  return zip([
+    {nome: "[Content_Types].xml", texto: P + `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+      abas.map((a, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("") + "</Types>"},
+    {nome: "_rels/.rels", texto: P + `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${NS}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {nome: "xl/workbook.xml", texto: P + `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets>` +
+      abas.map((a, i) => `<sheet name="${xml(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") + "</sheets></workbook>"},
+    {nome: "xl/_rels/workbook.xml.rels", texto: P + `<Relationships xmlns="${NS}package/2006/relationships">` +
+      abas.map((a, i) => `<Relationship Id="rId${i + 1}" Type="${NS}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
+      `<Relationship Id="rId${abas.length + 1}" Type="${NS}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {nome: "xl/styles.xml", texto: P + `<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>`},
+    ...abas.map((a, i) => ({nome: `xl/worksheets/sheet${i + 1}.xml`, texto: planilha(a.cab, a.linhas)})),
+  ]);
+}
+// Um lançamento → os campos que COLUNAS_SAP / COLUNAS_SENTINEL (core/guia_campo.py) apontam
+function linhaExcel(x, exportadoEm) {
+  const d = new Date(x.criado), mat = /^\d+$/.test(x.resp.mat) ? Number(x.resp.mat) : x.resp.mat;
+  const medida = x.med != null ? `${String(x.med).replace(".", ",")} mm` + (x.lim != null ? ` (limite ${x.lim} mm, classe ${x.classe})` : "") : null;
+  return {
+    id: x.id, data: dataBR(d), data_hora: `${dataBR(d)} ${horaBR(d)}`, responsavel: x.resp.nome, matricula: mat, equipe: x.resp.equipe,
+    sigla: x.resp.sigla, patio: x.patio, ativo: x.fam === "AMV" ? "AMV" : x.ativo, grupo_ativo: L.fixos.grupo_ativo, km: x.km, km_fim: x.kmf == null ? x.km : x.kmf,
+    descricao: [(x.med != null ? `${x.anom.toUpperCase()} ${medida}` : `${x.qtd} ${x.anom.toUpperCase()}`), x.texto].filter(Boolean).join("\n"),
+    quantidade_sap: x.med != null ? `${String(x.med).replace(".", ",")} mm` : x.qtd, quantidade: num(x.qtd), anomalia: x.anom, prioridade: x.prio,
+    prioridade_sap: x.prio.replace("-", " - "), prioridade_sugerida: x.sug, fotos: (x.fotos || []).join("; "),
+    observacao: [`Linha ${x.linha}`, x.sb && `SB ${x.sb}`, x.siv && `SIV ${x.siv}`, `cód. ${x.cod}`,
+      x.lat != null && `GPS ${x.lat}, ${x.lon} (± ${x.acc} m)`, `lançamento ${x.id}`].filter(Boolean).join(" · "),
+    tipo_item: L.fixos.tipo_item, linha: x.linha, sb: x.sb, siv: x.siv, familia: x.fam, codigo: x.cod, parametro: x.par,
+    medida_mm: x.med, limite_mm: x.lim, classe: x.classe, vma: x.vma, texto: x.texto, lat: x.lat, lon: x.lon, precisao: x.acc,
+    base: x.base, exportado_em: exportadoEm,
+  };
+}
+function gerarExcel(incluirExportados) {
+  const itens = MEM.itens.filter(x => incluirExportados || !x.exportado).sort((a, b) => a.km - b.km || a.n - b.n);
+  if (!itens.length) { aviso("Não há lançamento pendente para exportar.", true); return null; }
+  const repetidos = itens.filter(x => x.exportado).length;
+  if (repetidos && !confirm(`${repetidos} lançamento(s) deste arquivo já foram exportados antes. Se os dois arquivos forem carregados, viram notas repetidas. Gerar assim mesmo?`)) return null;
+  const agora = new Date(), carimbo = `${dataBR(agora)} ${horaBR(agora)}`;
+  const regs = itens.map(x => linhaExcel(x, carimbo));
+  const aba = ([nome, cols]) => ({nome, cab: cols.map(c => c[0]), linhas: regs.map(r => cols.map(c => c[1] == null ? null : r[c[1]]))});
+  const quem = (MEM.resp.nome || "sem-nome").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+  const nome = `Coleta_ITP_${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}_${p2(agora.getHours())}${p2(agora.getMinutes())}_${quem}.xlsx`;
+  baixar(xlsx([aba(L.xlsx.sap), aba(L.xlsx.sentinel)]), nome);
+  // A página não tem como saber se o arquivo foi mesmo salvo: quem confirma é o técnico.
+  if (!confirm(`O arquivo ${nome} apareceu nos downloads do celular?\n\nOK = sim, marcar ${itens.length} lançamento(s) como exportados.\nCancelar = não baixou; eles continuam pendentes.`)) {
+    aviso("Nada foi marcado. Os lançamentos continuam pendentes: tente gerar de novo.", true);
+    return null;
+  }
+  const iso = agora.toISOString();
+  itens.forEach(x => { if (!x.exportado) x.exportado = iso; });     // marca, não apaga
+  gravarMem(); desenharLancar();
+  aviso(`${itens.length} lançamento(s) marcados como exportados: ${nome}`);
+  return nome;
+}
+
 // ---------- início ----------
+carregarMem();
 D.insp.forEach((x, i) => { x.i = i; });
 montarNav();
+atualizarContador();
 desenharMapa();
 desenharPontos();
 $("#rodape").textContent = `MRS Sentinel${D.meta.versao ? " v" + D.meta.versao : ""} · ${nf(D.def.length)} defeitos ativos · ` +

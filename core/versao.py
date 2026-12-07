@@ -1381,4 +1381,25 @@
 #     em core/guia_campo_modelo.html (assets/ fica fora do git).
 # MINOR -- funcionalidade nova em tela existente.
 
-APP_VERSION = "17.13.0"
+# 17.14.0 (2026-12-07): lançamento de campo dentro do Guia de campo (pedido
+# do Julio) — o técnico registra no celular o que encontra e gera o Excel no
+# próprio aparelho, sem internet. Um lançamento = uma futura nota SAP.
+#   - Aba "Lançar" no HTML + atalhos "Lançar neste km" e "lançar" em cada
+#     defeito. Km + linha preenchem SB, pátio, equipamento SIV e classe de
+#     velocidade. Responsável pedido uma vez. Editar, excluir, contador.
+#   - Catálogo de anomalias das notas VP reais (database/queries_trecho.
+#     get_catalogo_anomalias), só famílias de via; reserva = glossário.
+#   - Geometria: medidas em mm × limite da classe da VMA do km
+#     (itp_limites_geometria); só o que passa do limite vira lançamento, com
+#     prioridade sugerida (regra em core/guia_campo.REGRA_PRIORIDADE).
+#   - GPS e fotos opcionais (o Excel leva o nome do arquivo da foto).
+#   - Lançamentos ficam no aparelho (localStorage, chave fixa: Guia novo não
+#     apaga); "Gerar Excel" marca como exportado, não apaga.
+#   - Excel sem biblioteca (XML + ZIP sem compressão): aba 1 = modelo de
+#     carga do SAP (COLUNAS_SAP), aba 2 = detalhe para o Sentinel.
+#   - No app o guia passa a ser montado sob pedido ("Preparar").
+#   - NÃO grava nada na tabela notas. A volta dos lançamentos para o Sentinel
+#     (tabela própria + upload) fica para a próxima versão.
+# MINOR -- funcionalidade nova em tela existente.
+
+APP_VERSION = "17.14.0"
