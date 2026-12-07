@@ -1402,4 +1402,11 @@
 #     (tabela própria + upload) fica para a próxima versão.
 # MINOR -- funcionalidade nova em tela existente.
 
-APP_VERSION = "17.14.0"
+# 17.14.1 (2026-12-07): Guia de campo — o Chrome do Android não libera o GPS
+# para arquivo aberto do aparelho (só para página https), relato do Julio no
+# teste em campo. A aba "Lançar" ganha o campo "Cole as coordenadas" (aceita
+# o que o Google Maps copia: decimal ou graus/minutos/segundos) e só mostra o
+# botão "Usar o GPS do celular" quando o navegador entrega o GPS.
+# PATCH -- correção pontual.
+
+APP_VERSION = "17.14.1"

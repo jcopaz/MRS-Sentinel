@@ -137,4 +137,5 @@ def test_layout_excel_e_payload_lancar():
     bloco = html.split("function linhaExcel", 1)[1].split("function gerarExcel", 1)[0]
     faltam = [f for f in campos_js if f + ":" not in bloco]
     assert not faltam, faltam                                          # todo campo do layout existe no HTML
+    assert "function lerCoordenadas" in html and 'id: "l-coord"' in html   # GPS não abre em arquivo local: colar coordenadas
     assert 'const CHAVE = "sentinel.itp.coleta"' in html               # chave fixa: Guia novo não apaga lançamentos

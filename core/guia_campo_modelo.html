@@ -742,22 +742,54 @@ function desenharDetalhe() {
   if (g) dicaMedida();
   desenharPrio();
 }
+// O Chrome só entrega o GPS a página aberta por https. Guia aberto como arquivo do aparelho não é:
+// nesse caso o técnico copia as coordenadas do Google Maps e cola aqui.
+const GPS_DIRETO = !!navigator.geolocation && window.isSecureContext;
+const COLAR_GPS = "Copie as coordenadas do ponto no Google Maps (toque e segure no local; elas aparecem no alto da tela) e cole no campo.";
+// "-22.356789, -48.123456" · "-22,356789 -48,123456" · 22°21'24.4"S 48°07'24.4"W
+function lerCoordenadas(txt) {
+  const t = String(txt || "").trim();
+  const dms = [...t.matchAll(/(\d{1,3})\s*°\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:"|″|”|'')?\s*([NSLOEW])/gi)];
+  let v = null;
+  if (dms.length === 2) {
+    const grau = m => (Number(m[1]) + Number(m[2]) / 60 + Number(m[3].replace(",", ".")) / 3600) * (/[SOW]/i.test(m[4]) ? -1 : 1);
+    const la = dms.find(m => /[NS]/i.test(m[4])), lo = dms.find(m => /[LOEW]/i.test(m[4]));   // a letra diz quem é quem
+    if (la && lo) v = [grau(la), grau(lo)];
+  } else {
+    const n = t.match(/-?\d{1,3}[.,]\d{3,}/g);
+    if (n && n.length === 2) v = n.map(x => Number(x.replace(",", ".")));
+  }
+  if (!v) return {erro: "Não entendi as coordenadas. Cole como aparecem no Google Maps, ex.: -22.356789, -48.123456"};
+  const [lat, lon] = v;
+  if (lat > 6 || lat < -34 || lon > -34 || lon < -74) return {erro: "Essas coordenadas ficam fora do Brasil. Confira o sinal de menos e cole de novo."};
+  return {lat: +lat.toFixed(6), lon: +lon.toFixed(6)};
+}
+function colarCoordenadas(txt) {
+  const st = $("#l-gps");
+  if (!String(txt).trim()) { F.lat = F.lon = F.acc = null; textoGps(); return; }
+  const r = lerCoordenadas(txt);
+  if (r.erro) { F.lat = F.lon = F.acc = null; st.textContent = r.erro; st.className = "fora"; return; }   // não fica a coordenada antiga
+  F.lat = r.lat; F.lon = r.lon; F.acc = null; textoGps();
+}
 function pedirGps() {
   const st = $("#l-gps");
-  if (!navigator.geolocation) { st.textContent = "Este navegador não tem GPS disponível para a página."; return; }
+  if (!GPS_DIRETO) { st.textContent = "O Chrome não libera o GPS para arquivo aberto do aparelho. " + COLAR_GPS; return; }
   st.textContent = "Buscando o GPS… (pode levar alguns segundos)";
   navigator.geolocation.getCurrentPosition(p => {
     F.lat = +p.coords.latitude.toFixed(6); F.lon = +p.coords.longitude.toFixed(6); F.acc = Math.round(p.coords.accuracy);
     MEM.resp.gps = true; gravarMem(); textoGps();
   }, e => {
-    st.textContent = ({1: "Permissão de localização negada. Libere nas permissões do Chrome ou siga sem GPS.",
+    st.textContent = ({1: "Permissão de localização negada. Libere nas permissões do Chrome ou cole as coordenadas do Google Maps.",
       2: "GPS sem sinal agora. Tente de novo a céu aberto ou siga sem GPS.", 3: "O GPS demorou demais. Tente de novo."})[e.code] ||
       "Não foi possível ler o GPS: " + e.message;
   }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
 }
 function textoGps() {
   const st = $("#l-gps");
-  if (st) st.textContent = F.lat == null ? "Sem GPS neste lançamento." : `GPS: ${F.lat}, ${F.lon} (± ${F.acc} m)`;
+  if (!st) return;
+  st.className = F.lat == null ? "" : "dentro";
+  st.textContent = F.lat == null ? (GPS_DIRETO ? "Sem localização neste lançamento." : COLAR_GPS) :
+    `Localização gravada: ${F.lat}, ${F.lon}` + (F.acc != null ? ` (± ${F.acc} m)` : " (colada)");
 }
 function baixar(blob, nome) {
   const a = h("a", {href: URL.createObjectURL(blob), download: nome, style: "display:none"});
@@ -814,8 +846,13 @@ function desenharLancar() {
     campo("Observação (o que foi visto, acesso, material no local…)",
       h("textarea", {rows: "3", oninput: ev => { F.texto = ev.target.value; }}, F.texto)),
     h("div", {class: "grade"},
-      h("div", {class: "campo"}, h("span", {}, "Localização (GPS)"),
-        h("button", {type: "button", class: "bt", onclick: pedirGps}, "Usar o GPS do celular"), h("small", {id: "l-gps"})),
+      h("div", {class: "campo"}, h("span", {}, "Localização (opcional)"),
+        GPS_DIRETO ? h("button", {type: "button", class: "bt", onclick: pedirGps}, "Usar o GPS do celular") : null,
+        h("input", {type: "text", inputmode: "text", id: "l-coord", "aria-label": "Coordenadas copiadas do Google Maps",
+          placeholder: "Cole as coordenadas: -22.356789, -48.123456", value: F.lat != null && F.acc == null ? `${F.lat}, ${F.lon}` : "",
+          onchange: ev => colarCoordenadas(ev.target.value), onpaste: ev => setTimeout(() => colarCoordenadas(ev.target.value), 0)}),
+        GPS_DIRETO ? null : h("a", {href: "https://www.google.com/maps", target: "_blank", rel: "noopener"}, "Abrir o Google Maps"),
+        h("small", {id: "l-gps"})),
       h("div", {class: "campo"}, h("span", {}, "Fotos (ficam no celular; o Excel leva o nome)"),
         h("div", {class: "linha-bt"},
           h("label", {class: "bt"}, "Tirar foto", h("input", {type: "file", accept: "image/*", capture: "environment", hidden: true,
@@ -830,7 +867,7 @@ function desenharLancar() {
     blocoDiagnostico(),
   ));
   infoLocal(); desenharAnomalia(); textoGps(); desenharFotos();
-  if (!editando && MEM.resp.gps && F.lat == null && navigator.geolocation) pedirGps();     // já permitiu antes: pega sozinho
+  if (!editando && GPS_DIRETO && MEM.resp.gps && F.lat == null) pedirGps();     // já permitiu antes: pega sozinho
 }
 function salvarLancamento() {
   const r = MEM.resp, km = num(F.km), kmf = F.kmf.trim() === "" ? km : num(F.kmf);
@@ -839,6 +876,15 @@ function salvarLancamento() {
   if (km == null || km < D.meta.km[0] || km > D.meta.km[1]) return erro(`Informe um km entre ${nf(D.meta.km[0], 1)} e ${nf(D.meta.km[1], 1)}.`);
   if (kmf == null || kmf < km || kmf > D.meta.km[1]) return erro("Km fim inválido: deixe vazio ou use um km igual ou maior que o inicial.");
   if (!F.fam || !F.cod) return erro("Escolha a família e a anomalia.");
+  const cc = $("#l-coord");                                        // confere o campo de coordenadas como está agora
+  if (cc && (F.acc == null || cc.value.trim())) {
+    if (!cc.value.trim()) F.lat = F.lon = null;
+    else if (F.acc == null || cc.value.trim() !== `${F.lat}, ${F.lon}`) {
+      const c = lerCoordenadas(cc.value);
+      if (c.erro) return erro(c.erro);
+      F.lat = c.lat; F.lon = c.lon; F.acc = null;
+    }
+  }
   const o = localDoKm(km, F.linha), agora = new Date().toISOString();
   const base = {km, kmf, linha: F.linha, sb: o.sb, patio: o.patio, siv: o.siv, ativo: o.ativo, vma: o.vma,
     classe: o.classe ? o.classe.c : null, texto: F.texto.trim(), lat: F.lat, lon: F.lon, acc: F.acc, fotos: F.fotos.slice(),
@@ -925,8 +971,8 @@ function blocoDiagnostico() {
   return h("details", {class: "diag"}, h("summary", {}, "Diagnóstico do aparelho"),
     h("ul", {},
       linha("Guardar lançamentos", ARMAZENA, ARMAZENA ? "funcionando" : "bloqueado neste navegador"),
-      linha("GPS", !!navigator.geolocation, navigator.geolocation ? "disponível (pede permissão no 1º uso)" : "indisponível"),
-      linha("Página segura", window.isSecureContext, window.isSecureContext ? "sim" : "não — o Chrome pode recusar o GPS em arquivo aberto do aparelho"),
+      linha("GPS automático", GPS_DIRETO, GPS_DIRETO ? "disponível (pede permissão no 1º uso)" :
+        "indisponível: o Chrome só libera o GPS em página https. Use o campo de colar coordenadas."),
       linha("Lista de anomalias", L.origem === "notas", L.origem === "notas" ? `${L.cat.length} anomalias das notas do SAP` :
         "lista reserva (glossário) — a consulta às notas falhou ao gerar este Guia"),
       h("li", {}, h("b", {}, "Aberto por: "), location.protocol.replace(":", "")),
@@ -990,7 +1036,7 @@ function linhaExcel(x, exportadoEm) {
     quantidade_sap: x.med != null ? `${String(x.med).replace(".", ",")} mm` : x.qtd, quantidade: num(x.qtd), anomalia: x.anom, prioridade: x.prio,
     prioridade_sap: x.prio.replace("-", " - "), prioridade_sugerida: x.sug, fotos: (x.fotos || []).join("; "),
     observacao: [`Linha ${x.linha}`, x.sb && `SB ${x.sb}`, x.siv && `SIV ${x.siv}`, `cód. ${x.cod}`,
-      x.lat != null && `GPS ${x.lat}, ${x.lon} (± ${x.acc} m)`, `lançamento ${x.id}`].filter(Boolean).join(" · "),
+      x.lat != null && `GPS ${x.lat}, ${x.lon}` + (x.acc != null ? ` (± ${x.acc} m)` : ""), `lançamento ${x.id}`].filter(Boolean).join(" · "),
     tipo_item: L.fixos.tipo_item, linha: x.linha, sb: x.sb, siv: x.siv, familia: x.fam, codigo: x.cod, parametro: x.par,
     medida_mm: x.med, limite_mm: x.lim, classe: x.classe, vma: x.vma, texto: x.texto, lat: x.lat, lon: x.lon, precisao: x.acc,
     base: x.base, exportado_em: exportadoEm,
