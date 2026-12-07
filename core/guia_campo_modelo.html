@@ -799,21 +799,45 @@ function baixar(blob, nome) {
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
-// Foto tirada pelo formulário: o Chrome não a guarda na galeria com nome conhecido, então a página
-// salva uma cópia em Downloads com o nome que vai no Excel. Foto escolhida da galeria mantém o nome dela.
-function receberFotos(ev, copiar) {
-  const km = num(F.km);
-  [...ev.target.files].forEach(f => {
-    let nome = f.name;
-    if (copiar) {
-      const ext = (/\.([A-Za-z0-9]{2,5})$/.exec(f.name) || [0, "jpg"])[1].toLowerCase();
-      nome = `ITP_km${km == null ? "sem-km" : km.toFixed(3).replace(".", "-")}_${F.linha}_${F.id || F.rasc}_${F.fotos.length + 1}.${ext}`;
-      baixar(f, nome);
-    }
-    F.fotos.push(nome);
-  });
+// Página https: o Guia guarda a foto (reduzida) até o Enviar e manda junto com o Excel pelo
+// compartilhamento do Android (pasta do OneDrive). No arquivo único não há como: o Excel leva só o nome.
+const FOTOS = window.__GUIA_WEB__ ? window.__GUIA_WEB__.fotos : null;
+const PODE_ENVIAR = !!(FOTOS && navigator.canShare && navigator.canShare({files: [new File(["x"], "a.jpg", {type: "image/jpeg"})]}));
+async function reduzir(f) {
+  try {
+    const img = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = Object.assign(document.createElement("canvas"), {width: Math.round(img.width * k), height: Math.round(img.height * k)});
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8));
+  } catch (e) { return null; }              // formato que o navegador não desenha: vai como veio
+}
+// Fotos guardadas que ninguém mais usa saem do aparelho. Ficam as dos lançamentos pendentes, as do
+// formulário aberto e, por 7 dias, as dos já enviados (o OneDrive pode falhar depois do "chegou").
+async function limparFotos() {
+  const limite = Date.now() - 7 * 864e5;
+  const emUso = new Set([...MEM.itens.filter(x => !x.exportado || Date.parse(x.exportado) > limite).flatMap(x => x.fotos || []), ...(F ? F.fotos : [])]);
+  for (const n of await FOTOS.nomes().catch(() => [])) if (!emUso.has(n)) await FOTOS.apagar(n).catch(() => {});
+}
+// Foto tirada pelo formulário: o Chrome não a guarda na galeria com nome conhecido. No arquivo único a
+// página salva uma cópia em Downloads com o nome que vai no Excel (foto da galeria mantém o nome dela).
+async function receberFotos(ev, copiar) {
+  const f0 = F, km = num(f0.km), arqs = [...ev.target.files];
   ev.target.value = "";
-  desenharFotos();
+  for (const f of arqs) {
+    let nome = f.name;
+    if (copiar || PODE_ENVIAR) {
+      const menor = PODE_ENVIAR ? await reduzir(f) : null;
+      const ext = menor ? "jpg" : (/\.([A-Za-z0-9]{2,5})$/.exec(f.name) || [0, "jpg"])[1].toLowerCase();
+      const com = n => `ITP_km${km == null ? "sem-km" : km.toFixed(3).replace(".", "-")}_${f0.linha}_${f0.id || f0.rasc}_${n}.${ext}`;
+      let n = f0.fotos.length + 1;
+      while (f0.fotos.includes(com(n))) n++;
+      nome = com(n);
+      if (!PODE_ENVIAR) baixar(f, nome);
+      else try { await FOTOS.guardar(nome, menor || f); } catch (e) { aviso("Não consegui guardar a foto: " + (e.message || e), true); continue; }
+    }
+    f0.fotos.push(nome);
+  }
+  if (F === f0) desenharFotos();
 }
 function desenharFotos() {
   const alvo = $("#l-fotos");
@@ -857,7 +881,7 @@ function desenharLancar() {
         GPS_DIRETO ? null : h("a", {href: "https://www.google.com/maps", target: "_blank", rel: "noopener"}, "Abrir o Google Maps"),
         GPS_DIRETO || !WEB ? null : h("small", {}, "GPS automático: abra ", h("a", {href: WEB}, WEB), " no Chrome e carregue este arquivo lá."),
         h("small", {id: "l-gps"})),
-      h("div", {class: "campo"}, h("span", {}, "Fotos (ficam no celular; o Excel leva o nome)"),
+      h("div", {class: "campo"}, h("span", {}, PODE_ENVIAR ? "Fotos (vão junto no Enviar)" : "Fotos (ficam no celular; o Excel leva o nome)"),
         h("div", {class: "linha-bt"},
           h("label", {class: "bt"}, "Tirar foto", h("input", {type: "file", accept: "image/*", capture: "environment", hidden: true,
             onchange: ev => receberFotos(ev, true)})),
@@ -965,7 +989,8 @@ function blocoLista() {
     h("h3", {}, "Lançamentos neste aparelho ", h("small", {}, `(${pend.length} para exportar · ${exp} já exportados)`)),
     MEM.itens.length ? [
       h("div", {class: "linha-bt"},
-        h("button", {type: "button", class: "bt forte", onclick: () => gerarExcel(!!($("#l-todos") && $("#l-todos").checked))}, `Gerar Excel (${pend.length})`),
+        PODE_ENVIAR ? h("button", {type: "button", class: "bt forte", onclick: () => enviar(!!($("#l-todos") && $("#l-todos").checked))}, `Enviar (${pend.length})`) : null,
+        h("button", {type: "button", class: "bt " + (PODE_ENVIAR ? "claro" : "forte"), onclick: () => gerarExcel(!!($("#l-todos") && $("#l-todos").checked))}, `Gerar Excel (${pend.length})`),
         exp ? h("label", {class: "marca"}, todos, " incluir os já exportados") : null),
       h("div", {class: "insp"}, ordem.map(x => cartaoLancamento(x, true)))] :
       h("p", {class: "vazio"}, "Nenhum lançamento ainda."));
@@ -978,6 +1003,8 @@ function blocoDiagnostico() {
       linha("GPS automático", GPS_DIRETO, GPS_DIRETO ? "disponível (pede permissão no 1º uso)" :
         "indisponível: o Chrome só libera o GPS em página https. Use o campo de colar coordenadas" +
         (WEB ? ` ou abra ${WEB} e carregue este arquivo lá (gere o Excel daqui antes: os lançamentos não passam de um para o outro).` : ".")),
+      linha("Enviar Excel + fotos", PODE_ENVIAR, PODE_ENVIAR ? "disponível (compartilhar do Android: escolha o OneDrive)" :
+        FOTOS ? "este navegador não compartilha arquivos: use o Gerar Excel" : "só na página https; aqui use o Gerar Excel"),
       linha("Lista de anomalias", L.origem === "notas", L.origem === "notas" ? `${L.cat.length} anomalias das notas do SAP` :
         "lista reserva (glossário) — a consulta às notas falhou ao gerar este Guia"),
       h("li", {}, h("b", {}, "Aberto por: "), location.protocol.replace(":", "")),
@@ -1048,7 +1075,8 @@ function linhaExcel(x, exportadoEm) {
     base: x.base, exportado_em: exportadoEm,
   };
 }
-function gerarExcel(incluirExportados) {
+// Escolhe o que vai no arquivo e monta as abas; quem chama decide se baixa ou envia.
+function prepararExcel(incluirExportados) {
   const itens = MEM.itens.filter(x => incluirExportados || !x.exportado).sort((a, b) => a.km - b.km || a.n - b.n);
   if (!itens.length) { aviso("Não há lançamento pendente para exportar.", true); return null; }
   const repetidos = itens.filter(x => x.exportado).length;
@@ -1058,21 +1086,62 @@ function gerarExcel(incluirExportados) {
   const aba = ([nome, cols]) => ({nome, cab: cols.map(c => c[0]), linhas: regs.map(r => cols.map(c => c[1] == null ? null : r[c[1]]))});
   const quem = (MEM.resp.nome || "sem-nome").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
   const nome = `Coleta_ITP_${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}_${p2(agora.getHours())}${p2(agora.getMinutes())}_${quem}.xlsx`;
-  baixar(xlsx([aba(L.xlsx.sap), aba(L.xlsx.sentinel)]), nome);
+  return {itens, agora, nome, abas: [aba(L.xlsx.sap), aba(L.xlsx.sentinel)]};
+}
+function marcarExportados(p) {
+  const iso = p.agora.toISOString();
+  p.itens.forEach(x => { if (!x.exportado) x.exportado = iso; });     // marca, não apaga
+  gravarMem(); desenharLancar();
+}
+function gerarExcel(incluirExportados) {
+  const p = prepararExcel(incluirExportados);
+  if (!p) return null;
+  baixar(xlsx(p.abas), p.nome);
   // A página não tem como saber se o arquivo foi mesmo salvo: quem confirma é o técnico.
-  if (!confirm(`O arquivo ${nome} apareceu nos downloads do celular?\n\nOK = sim, marcar ${itens.length} lançamento(s) como exportados.\nCancelar = não baixou; eles continuam pendentes.`)) {
+  if (!confirm(`O arquivo ${p.nome} apareceu nos downloads do celular?\n\nOK = sim, marcar ${p.itens.length} lançamento(s) como exportados.\nCancelar = não baixou; eles continuam pendentes.`)) {
     aviso("Nada foi marcado. Os lançamentos continuam pendentes: tente gerar de novo.", true);
     return null;
   }
-  const iso = agora.toISOString();
-  itens.forEach(x => { if (!x.exportado) x.exportado = iso; });     // marca, não apaga
-  gravarMem(); desenharLancar();
-  aviso(`${itens.length} lançamento(s) marcados como exportados: ${nome}`);
-  return nome;
+  marcarExportados(p);
+  aviso(`${p.itens.length} lançamento(s) marcados como exportados: ${p.nome}`);
+  return p.nome;
+}
+// Reserva para o celular que não compartilha .xlsx: as mesmas abas em .csv (quem recebe lê os dois).
+function csv(aba) {
+  const c = v => v == null ? "" : /[";\n\r]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  return "\uFEFF" + [aba.cab, ...aba.linhas].map(l => l.map(c).join(";")).join("\r\n");
+}
+// Excel + fotos guardadas, pelo compartilhamento do Android (o técnico escolhe o OneDrive e a pasta).
+async function enviar(incluirExportados) {
+  const p = prepararExcel(incluirExportados);
+  if (!p) return;
+  let arqs = [new File([xlsx(p.abas)], p.nome, {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})];
+  if (!navigator.canShare({files: arqs})) arqs = p.abas.map(a => new File([csv(a)], p.nome.replace(/\.xlsx$/, `_${a.nome}.csv`), {type: "text/csv"}));
+  const nomes = [...new Set(p.itens.flatMap(x => x.fotos || []))];
+  let semFoto = 0;
+  for (const n of nomes) {
+    const b = await FOTOS.pegar(n).catch(() => null);
+    if (b) arqs.push(new File([b], n, {type: b.type || "image/jpeg"})); else semFoto++;
+  }
+  try { await navigator.share({files: arqs, title: p.nome}); }
+  catch (e) {
+    aviso(e && e.name === "AbortError" ? "Envio cancelado. Nada foi marcado." : "O celular não deixou enviar. Use o Gerar Excel.", true);
+    return;
+  }
+  if (!confirm(`Os ${arqs.length} arquivo(s) chegaram na pasta do OneDrive?` +
+      (semFoto ? `\n\n${semFoto} foto(s) não estavam guardadas no Guia (foram lançadas de outro jeito): envie essas à parte.` : "") +
+      `\n\nOK = sim, marcar ${p.itens.length} lançamento(s) como exportados (as fotos ainda ficam 7 dias no Guia, para reenviar se preciso).\nCancelar = não chegaram; continuam pendentes.`)) {
+    aviso("Nada foi marcado. Os lançamentos continuam pendentes: tente enviar de novo.", true);
+    return;
+  }
+  marcarExportados(p);
+  await limparFotos();
+  aviso(`${p.itens.length} lançamento(s) enviados e marcados como exportados.`);
 }
 
 // ---------- início ----------
 carregarMem();
+if (FOTOS) limparFotos();
 D.insp.forEach((x, i) => { x.i = i; });
 montarNav();
 atualizarContador();

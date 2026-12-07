@@ -12,7 +12,8 @@
 # próprio aparelho. Daqui saem o catálogo de anomalias (notas VP reais), os
 # limites de geometria por classe de velocidade e o layout do Excel
 # (COLUNAS_SAP = modelo de carga do SAP; COLUNAS_SENTINEL = detalhe que volta
-# para o Sentinel). Os lançamentos ficam só no aparelho, nunca aqui.
+# para o Sentinel). Os lançamentos ficam no aparelho até o técnico gerar/enviar
+# o Excel; voltam para cá pelo upload de core/parser_coleta.py (itp_coleta_campo).
 #
 # Funções puras (sem Streamlit/banco):
 #   montar_guia(dados, refs, ...) -> dict (vai como JSON dentro do HTML)

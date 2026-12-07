@@ -79,7 +79,7 @@ def _inserir(tabela: str, registros: list[dict], lote: int = 500) -> None:
 
 def limpar_caches() -> None:
     for f in (get_bases, get_por_base, get_transit_time, get_referencia,
-              get_indicadores, get_repositorios_midia, get_execucao, get_catalogo_anomalias):
+              get_indicadores, get_repositorios_midia, get_execucao, get_catalogo_anomalias, get_coleta):
         f.clear()
 
 # endregion
@@ -322,6 +322,38 @@ def apagar_execucao(ids: list[int]) -> None:
     if ids:
         get_supabase().table(PREFIXO + "execucao").delete().in_("id", [int(i) for i in ids]).execute()
         get_execucao.clear()
+
+
+# itp_coleta_campo: lançamentos feitos no celular pelo Guia de campo (um = uma futura nota SAP).
+# Série contínua, sem base. Nunca vai para `notas`.
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_coleta(trecho: str) -> pd.DataFrame:
+    supabase = get_supabase()
+    return _paginar(lambda: supabase.table(PREFIXO + "coleta_campo").select("*")
+                    .eq("trecho", trecho).order("data_hora"), "coleta_campo")
+
+
+def salvar_coleta(trecho: str, df: pd.DataFrame, usuario_id: str | None) -> int:
+    """Upsert por (id_lancamento, responsavel): recarregar o mesmo arquivo não duplica."""
+    registros = _registros(df, {"trecho": trecho, "enviado_por": usuario_id})
+    try:
+        supabase = get_supabase()
+        for i in range(0, len(registros), 500):
+            supabase.table(PREFIXO + "coleta_campo").upsert(
+                registros[i:i + 500], on_conflict="id_lancamento,responsavel").execute()
+    except Exception as e:
+        if _tabela_ausente(e, "coleta_campo"):
+            raise TabelaAusente("coleta_campo") from e
+        raise
+    get_coleta.clear()
+    return len(registros)
+
+
+def apagar_coleta(ids: list[int]) -> None:
+    if ids:
+        get_supabase().table(PREFIXO + "coleta_campo").delete().in_("id", [int(i) for i in ids]).execute()
+        get_coleta.clear()
 
 
 def salvar_metas(df: pd.DataFrame, usuario_id: str | None) -> int:

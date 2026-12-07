@@ -161,3 +161,46 @@ def test_pagina_web_sem_dados_e_le_o_arquivo_do_guia():
     m = re.search(r"^const D = (\{.*\});\s*$", html, re.M)
     meta = json.loads(m.group(1))["meta"]
     assert meta["formato"] == FORMATO and meta["web"].startswith("https://") and meta["app"]
+
+
+# ---------------------------------------------------------------- volta para o Sentinel
+def _linha_coleta(**troca):
+    from core.parser_coleta import COLUNAS
+    base = dict.fromkeys(COLUNAS)
+    base.update(id_lancamento="LABC1", data_hora="07/12/2026 16:23", responsavel="Marcos", matricula=99006426,
+                km=210.5, km_fim=210.5, linha="LP", codigo_anomalia="GE01", anomalia="Bitola aberta (larga)",
+                prioridade="1-Muito alta", quantidade=1, medida_mm=40.5, limite_mm=32, exportado_em="07/12/2026 16:30")
+    base.update(troca)
+    return base
+
+
+def test_ler_coleta_xlsx_e_csv():
+    import io
+    from core.guia_campo import ABA_SENTINEL
+    from core.parser_coleta import COLUNAS, ler_coleta
+    linhas = pd.DataFrame([_linha_coleta(), _linha_coleta(id_lancamento="LABC2", km=None),      # sem km: fora
+                           _linha_coleta(texto="de novo")])                                    # repetido: fica o último
+    x = io.BytesIO()
+    with pd.ExcelWriter(x) as w:
+        linhas.to_excel(w, sheet_name="Planilha1", index=False)
+        linhas.to_excel(w, sheet_name=ABA_SENTINEL, index=False)
+    df, avisos = ler_coleta(io.BytesIO(x.getvalue()), "Coleta_ITP.xlsx")
+    assert list(df.columns) == COLUNAS and len(df) == 1 and len(avisos) == 1
+    r = df.iloc[0]
+    assert r["texto"] == "de novo" and r["matricula"] == "99006426" and r["km"] == 210.5 and r["medida_mm"] == 40.5
+    assert r["data_hora"] == pd.Timestamp("2026-12-07 16:23") and pd.isna(r["fotos"])
+    # .csv do celular que não compartilha .xlsx: mesmo resultado
+    c = linhas.to_csv(sep=";", index=False).encode("utf-8-sig")
+    dc, _ = ler_coleta(io.BytesIO(c), "Coleta_ITP_Sentinel.csv")
+    assert dc.iloc[0]["km"] == 210.5 and dc.iloc[0]["matricula"] == "99006426" and len(dc) == 1
+    # quem abriu e salvou no Excel: a data vira data de verdade e continua valendo
+    z = io.BytesIO()
+    pd.DataFrame([_linha_coleta(data_hora=pd.Timestamp("2026-12-07 16:23"))]).to_excel(z, sheet_name=ABA_SENTINEL, index=False)
+    dz, _ = ler_coleta(io.BytesIO(z.getvalue()), "editado.xlsx")
+    assert len(dz) == 1 and dz.iloc[0]["data_hora"] == pd.Timestamp("2026-12-07 16:23")
+    # arquivo que não é do Guia: aviso, nada gravável
+    y = io.BytesIO()
+    linhas.to_excel(y, sheet_name="Outra", index=False)
+    vazio, av = ler_coleta(io.BytesIO(y.getvalue()), "x.xlsx")
+    assert vazio.empty and "Sentinel" in av[0]
+

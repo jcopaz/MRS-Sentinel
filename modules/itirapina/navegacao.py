@@ -31,6 +31,7 @@ from core.exportacao import gerar_excel_bytes
 from core.guia_campo import GUIA_WEB_URL, html_guia, montar_guia
 from modules.itirapina.malhas_view import tabela_malhas_ui
 from modules.itirapina.unifilar import fig_unifilar_trecho, lod_da_janela
+from modules.itirapina.coleta import carregar_coleta, tabela_coleta
 
 CHAVE = "itp_km"
 CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
@@ -160,8 +161,10 @@ def _painel(a, b, dados, rA, q, vag) -> None:
     via = int((r["grupo"] == "Via").sum()) if len(r) else 0
     mal = tabela_malhas(_janela(dados.get("dormentes"), a, b), ["equipamento_siv", "linha", "sb"])
     n_crit = int(mal["occ_crit"].sum()) if len(mal) else 0
+    col, _ = carregar_coleta()               # lançamentos do Guia; tabela ausente ou vazia = aba com 0
+    col = col[(col["km"] >= a) & (col["km"] <= b)] if len(col) else col
     t = st.tabs([f"Restrições ({len(r)})", f"Defeitos ({len(d)})", f"Vagão sem restrição ({len(sem)})",
-                 f"Equipamentos ({len(eq)})", f"Malhas ≥3 ({n_crit})"])
+                 f"Equipamentos ({len(eq)})", f"Malhas ≥3 ({n_crit})", f"Lançamentos de campo ({len(col)})"])
     with t[0]:
         if r.empty:
             st.caption("Sem restrição A nesta janela.")
@@ -223,6 +226,12 @@ def _painel(a, b, dados, rA, q, vag) -> None:
                    "não diz em que km de dentro do equipamento cada malha cai.")
         tabela_malhas_ui(mal, {"equipamento_siv": "Equipamento", "linha": "Linha"}, "nav_mal",
                          f"malhas_km{a:.1f}-{b:.1f}.xlsx", altura=300, no_fim={"sb": "SB"})
+    with t[5]:
+        if col.empty:
+            st.caption("Sem lançamento de campo nesta janela. Eles entram em ⚙️ Dados → Lançamentos de campo.")
+        else:
+            st.caption("O que os técnicos lançaram pelo Guia de campo (cada linha = uma futura nota SAP).")
+            tabela_coleta(col, 280)
 
 
 def render_unifilar(dados: dict, refs: dict, base_id: int, data_base=None) -> None:
@@ -265,5 +274,6 @@ def render_unifilar(dados: dict, refs: dict, base_id: int, data_base=None) -> No
     c2.caption("Trecho inteiro km a km num arquivo só (abre no celular, sem internet): restrições, dormentes, "
                "defeitos, inspeção, Top 10 e restrições ANTT — e a aba **Lançar**, em que o técnico registra o "
                "que encontra e gera o Excel no próprio aparelho. Para o GPS automático do celular, o técnico "
-               f"abre {GUIA_WEB_URL} no Chrome e carrega lá este arquivo (uma vez por base).")
+               f"abre {GUIA_WEB_URL} no Chrome e carrega lá este arquivo (uma vez por base); por lá o botão "
+               "**Enviar** manda o Excel e as fotos para a pasta do OneDrive.")
     _painel(a, b, dados, rA, q, vag)

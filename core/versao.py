@@ -1418,4 +1418,18 @@
 # (com colar coordenadas). Publicar: scripts/gerar_guia_web.py <pasta>.
 # MINOR -- funcionalidade nova em tela existente.
 
-APP_VERSION = "17.15.0"
+# 17.16.0 (2026-12-07): lançamentos de campo voltam para o Sentinel, e o Guia
+# ganha o botão "Enviar". Decisões do Julio: OneDrive (os técnicos têm o app) e
+# só os lançamentos no Sentinel, sem fotos.
+#   - Guia (página https): "Enviar" manda o Excel + as fotos pelo compartilhar
+#     do Android (o técnico escolhe a pasta do OneDrive). As fotos ficam
+#     guardadas reduzidas (1600 px) no Guia até o envio e saem 7 dias depois.
+#     Celular que não compartilha .xlsx manda as mesmas abas em .csv.
+#   - ⚙️ Dados → "Lançamentos de campo": carrega os Coleta_ITP_….xlsx/.csv
+#     (core/parser_coleta.py) na tabela nova itp_coleta_campo — rodar
+#     database/schema_itirapina_coleta.sql no Supabase. Recarregar não duplica.
+#   - 🛤️ Trecho: aba "Lançamentos de campo" no painel da janela.
+# Nada disso grava em `notas`.
+# MINOR -- funcionalidade nova em tela existente.
+
+APP_VERSION = "17.16.0"

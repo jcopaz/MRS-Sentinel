@@ -38,15 +38,25 @@ body.sem-dados header,body.sem-dados>.wrap{display:none}
       r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
     });
   }
-  async function ler() {
+  // op: loja => pedido. Leitura devolve o resultado do pedido; escrita espera a transação fechar.
+  async function banco(modo, op) {
     const db = await abrir();
-    return new Promise((ok, erro) => { const q = db.transaction(LOJA).objectStore(LOJA).get(ITEM); q.onsuccess = () => ok(q.result || null); q.onerror = () => erro(q.error); });
+    return new Promise((ok, erro) => {
+      let t, q;
+      try { t = db.transaction(LOJA, modo); q = op(t.objectStore(LOJA)); } catch (e) { db.close(); erro(e); return; }
+      t.oncomplete = () => { db.close(); ok(q.result == null ? null : q.result); };
+      t.onerror = t.onabort = () => { db.close(); erro(t.error || new Error("Não consegui guardar os dados neste aparelho (sem espaço?).")); };
+    });
   }
-  async function gravar(d) {
-    const db = await abrir();
-    return new Promise((ok, erro) => { const t = db.transaction(LOJA, "readwrite"); t.objectStore(LOJA).put(d, ITEM); t.oncomplete = () => ok();
-      t.onerror = t.onabort = () => erro(t.error || new Error("Não consegui guardar os dados neste aparelho (sem espaço?).")); });
-  }
+  const ler = () => banco("readonly", l => l.get(ITEM));
+  const gravar = d => banco("readwrite", l => l.put(d, ITEM));
+  // fotos à espera do Enviar: chave "foto:<nome do arquivo>"
+  const fotos = {
+    guardar: (nome, blob) => banco("readwrite", l => l.put(blob, "foto:" + nome)),
+    pegar: nome => banco("readonly", l => l.get("foto:" + nome)),
+    apagar: nome => banco("readwrite", l => l.delete("foto:" + nome)),
+    nomes: async () => (await banco("readonly", l => l.getAllKeys())).filter(k => String(k).startsWith("foto:")).map(k => k.slice(5)),
+  };
   // Aceita o HTML do Guia (os dados estão na linha "const D = {...};") ou um .json puro
   function extrair(txt) {
     const t = txt.trim(), m = t[0] === "{" ? [0, t] : /^const D = (\{.*\});\s*$/m.exec(txt);
@@ -70,7 +80,7 @@ body.sem-dados header,body.sem-dados>.wrap{display:none}
     }
   }
   arq.addEventListener("change", () => { if (arq.files[0]) receber(arq.files[0]); arq.value = ""; });
-  window.__GUIA_WEB__ = {trocar: () => arq.click(), receber, extrair};
+  window.__GUIA_WEB__ = {trocar: () => arq.click(), receber, extrair, fotos};
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   let d = null;
   try { d = await ler(); } catch (e) { st.className = "erro"; st.textContent = "Este navegador não deixa guardar os dados (aba anônima?). Abra no Chrome normal."; }
