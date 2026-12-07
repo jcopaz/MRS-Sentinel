@@ -12,8 +12,8 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.guia_campo import (  # noqa: E402
-    ABA_SAP, COLUNAS_SAP, COLUNAS_SENTINEL, GEOMETRIA, MARCA, PRIORIDADES, catalogo_anomalias, html_guia,
-    limites_geometria, montar_guia,
+    ABA_SAP, COLUNAS_SAP, COLUNAS_SENTINEL, FORMATO, GEOMETRIA, MARCA, PRIORIDADES, arquivos_web,
+    catalogo_anomalias, html_guia, limites_geometria, montar_guia,
 )
 
 
@@ -139,3 +139,25 @@ def test_layout_excel_e_payload_lancar():
     assert not faltam, faltam                                          # todo campo do layout existe no HTML
     assert "function lerCoordenadas" in html and 'id: "l-coord"' in html   # GPS não abre em arquivo local: colar coordenadas
     assert 'const CHAVE = "sentinel.itp.coleta"' in html               # chave fixa: Guia novo não apaga lançamentos
+
+
+# ---------------------------------------------------------------- versão https
+def test_pagina_web_sem_dados_e_le_o_arquivo_do_guia():
+    import re
+    arqs = arquivos_web()
+    pag = arqs["index.html"].decode("utf-8")
+    # pública: só o programa — nada da empresa nem do trecho
+    for termo in ("MRS", "Sentinel", "Itirapina", "Pederneiras"):
+        assert termo not in pag and termo not in arqs["README.md"].decode("utf-8")
+    assert MARCA not in pag and "const D = window.__DADOS__;" in pag
+    assert '<script type="text/plain" id="prog">' in pag and pag.count("<script>") == 1   # só o carregador roda sozinho
+    assert "__FORMATO__" not in pag and f"FORMATO = {FORMATO}," in pag
+    assert "<script src" not in pag and "@import" not in pag
+    assert json.loads(arqs["manifest.webmanifest"])["start_url"] == "./"
+    assert arqs["icone-192.png"][1:4] == b"PNG" and "icone-512.png" in arqs["sw.js"].decode("utf-8")
+    # o carregador acha os dados no arquivo baixado do Sentinel com esta mesma expressão
+    html = html_guia(montar_guia(_dados(), _refs(), None, None, "2026-10-26")).decode("utf-8")
+    assert r"/^const D = (\{.*\});\s*$/m" in pag
+    m = re.search(r"^const D = (\{.*\});\s*$", html, re.M)
+    meta = json.loads(m.group(1))["meta"]
+    assert meta["formato"] == FORMATO and meta["web"].startswith("https://") and meta["app"]

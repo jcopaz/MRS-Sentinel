@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guia de campo · Itirapina–Pederneiras</title>
+<title>Guia de campo</title>
 <!--
-  Guia de campo km a km — gerado pelo MRS Sentinel (core/guia_campo.py).
-  Arquivo único, sem biblioteca externa: abre sem internet. Os dados entram
-  em `D` (JSON) no fim da página.
+  Guia de campo km a km (core/guia_campo.py). Sem biblioteca externa: abre sem
+  internet. Os dados entram em `D` (JSON): embutidos no arquivo único, ou
+  carregados do aparelho na versão https (core/guia_campo_web.html).
 -->
 <style>
 :root{
@@ -260,6 +260,7 @@ function mostrarAba(nome) {
 }
 function montarNav() {
   $("#t-trecho").textContent = D.meta.trecho;
+  document.title = "Guia de campo · " + D.meta.trecho;
   $("#t-base").textContent = [D.meta.base && "base de " + D.meta.base, "gerado em " + D.meta.gerado].filter(Boolean).join(" · ");
   const i = $("#i-km");
   i.min = KM_A; i.max = KM_B;
@@ -745,6 +746,8 @@ function desenharDetalhe() {
 // O Chrome só entrega o GPS a página aberta por https. Guia aberto como arquivo do aparelho não é:
 // nesse caso o técnico copia as coordenadas do Google Maps e cola aqui.
 const GPS_DIRETO = !!navigator.geolocation && window.isSecureContext;
+// Endereço https do guia (lá o Chrome libera o GPS); os lançamentos de um modo não aparecem no outro
+const WEB = /^https:\/\//.test(D.meta.web || "") ? D.meta.web : null;
 const COLAR_GPS = "Copie as coordenadas do ponto no Google Maps (toque e segure no local; elas aparecem no alto da tela) e cole no campo.";
 // "-22.356789, -48.123456" · "-22,356789 -48,123456" · 22°21'24.4"S 48°07'24.4"W
 function lerCoordenadas(txt) {
@@ -852,6 +855,7 @@ function desenharLancar() {
           placeholder: "Cole as coordenadas: -22.356789, -48.123456", value: F.lat != null && F.acc == null ? `${F.lat}, ${F.lon}` : "",
           onchange: ev => colarCoordenadas(ev.target.value), onpaste: ev => setTimeout(() => colarCoordenadas(ev.target.value), 0)}),
         GPS_DIRETO ? null : h("a", {href: "https://www.google.com/maps", target: "_blank", rel: "noopener"}, "Abrir o Google Maps"),
+        GPS_DIRETO || !WEB ? null : h("small", {}, "GPS automático: abra ", h("a", {href: WEB}, WEB), " no Chrome e carregue este arquivo lá."),
         h("small", {id: "l-gps"})),
       h("div", {class: "campo"}, h("span", {}, "Fotos (ficam no celular; o Excel leva o nome)"),
         h("div", {class: "linha-bt"},
@@ -972,11 +976,13 @@ function blocoDiagnostico() {
     h("ul", {},
       linha("Guardar lançamentos", ARMAZENA, ARMAZENA ? "funcionando" : "bloqueado neste navegador"),
       linha("GPS automático", GPS_DIRETO, GPS_DIRETO ? "disponível (pede permissão no 1º uso)" :
-        "indisponível: o Chrome só libera o GPS em página https. Use o campo de colar coordenadas."),
+        "indisponível: o Chrome só libera o GPS em página https. Use o campo de colar coordenadas" +
+        (WEB ? ` ou abra ${WEB} e carregue este arquivo lá (gere o Excel daqui antes: os lançamentos não passam de um para o outro).` : ".")),
       linha("Lista de anomalias", L.origem === "notas", L.origem === "notas" ? `${L.cat.length} anomalias das notas do SAP` :
         "lista reserva (glossário) — a consulta às notas falhou ao gerar este Guia"),
       h("li", {}, h("b", {}, "Aberto por: "), location.protocol.replace(":", "")),
-      h("li", {}, h("b", {}, "Guia: "), `base ${D.meta.base || "—"} · gerado em ${D.meta.gerado} · v${D.meta.versao || "—"}`)));
+      h("li", {}, h("b", {}, "Guia: "), `base ${D.meta.base || "—"} · gerado em ${D.meta.gerado} · v${D.meta.versao || "—"}`)),
+    window.__GUIA_WEB__ ? h("button", {type: "button", class: "bt claro mini", onclick: window.__GUIA_WEB__.trocar}, "Carregar outro arquivo do Guia") : null);
 }
 
 // ----- Excel (.xlsx) sem biblioteca: XML + ZIP sem compressão -----
@@ -1072,7 +1078,7 @@ montarNav();
 atualizarContador();
 desenharMapa();
 desenharPontos();
-$("#rodape").textContent = `MRS Sentinel${D.meta.versao ? " v" + D.meta.versao : ""} · ${nf(D.def.length)} defeitos ativos · ` +
+$("#rodape").textContent = `${D.meta.app || "Guia de campo"}${D.meta.versao ? " v" + D.meta.versao : ""} · ${nf(D.def.length)} defeitos ativos · ` +
   `${D.restr.length} restrições · ${D.eq.length} equipamentos · ${D.insp.length} inspeções. ` +
   "Malha ≥3 = 3 ou mais dormentes inservíveis seguidos. Dados da base indicada no topo: confira no local antes de marcar.";
 const inicio = /km=(\d+)/.exec(location.hash);

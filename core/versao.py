@@ -1409,4 +1409,13 @@
 # botão "Usar o GPS do celular" quando o navegador entrega o GPS.
 # PATCH -- correção pontual.
 
-APP_VERSION = "17.14.1"
+# 17.15.0 (2026-12-07): Guia de campo com GPS automático — versão https. O
+# Chrome só libera o GPS em página https, então o guia passa a ter um endereço
+# (GitHub Pages, repositório público só com o programa, sem dado nem nome da
+# empresa). O técnico abre o endereço, escolhe uma vez o arquivo do Guia
+# baixado aqui, e os dados ficam guardados no aparelho; depois abre sem
+# internet e pode ir para a tela inicial. O arquivo único continua valendo
+# (com colar coordenadas). Publicar: scripts/gerar_guia_web.py <pasta>.
+# MINOR -- funcionalidade nova em tela existente.
+
+APP_VERSION = "17.15.0"

@@ -17,10 +17,13 @@
 # Funções puras (sem Streamlit/banco):
 #   montar_guia(dados, refs, ...) -> dict (vai como JSON dentro do HTML)
 #   html_guia(payload) -> bytes   (core/guia_campo_modelo.html + dados embutidos)
+#   arquivos_web() -> dict        (página https SEM dados, para o GPS do celular)
 # Sem biblioteca externa no HTML: funciona sem internet.
 # =============================================================================
 
 import json
+import struct
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -34,6 +37,11 @@ from core.plano_itirapina import top_n
 
 MODELO = Path(__file__).resolve().with_name("guia_campo_modelo.html")
 MARCA = "/*__DADOS__*/null"
+MODELO_WEB = MODELO.with_name("guia_campo_web.html")
+# Endereço https do guia (GitHub Pages). Só o programa fica público; os dados do
+# trecho continuam no arquivo baixado do Sentinel, que o técnico carrega lá.
+GUIA_WEB_URL = "https://jcopaz.github.io/guia-campo/"
+FORMATO = 1   # sobe quando o JSON muda de um jeito que a página antiga não lê
 
 
 # region ====================== Lançamento de campo: catálogo, limites, Excel ====
@@ -274,6 +282,7 @@ def montar_guia(dados: dict, refs: dict, q: pd.DataFrame | None = None, vagao: p
     est = refs.get("estacoes")
     return {
         "meta": {"trecho": "Itirapina–Pederneiras", "km": list(TRECHO_KM), "versao": versao,
+                 "app": "MRS Sentinel", "web": GUIA_WEB_URL, "formato": FORMATO,
                  "base": pd.to_datetime(data_base).strftime("%d/%m/%Y") if data_base is not None else None,
                  "gerado": datetime.now().strftime("%d/%m/%Y %H:%M")},
         "sb": [{"sb": r.sb, "a": _v(r.km_ini), "b": _v(r.km_fim)} for r in faixas_sb(None, fx).itertuples()],
@@ -301,3 +310,75 @@ def html_guia(payload: dict) -> bytes:
     if MARCA not in modelo:
         raise ValueError("core/guia_campo_modelo.html sem o marcador de dados")
     return modelo.replace(MARCA, js, 1).encode("utf-8")
+
+
+# region ====================== Versão https (GPS do celular) ====================
+# O Chrome só libera o GPS em página https. A página publicada leva só o programa
+# (nenhum dado nem nome da empresa); o técnico escolhe nela o arquivo do Guia, que
+# fica guardado no aparelho. Gerar a pasta: scripts/gerar_guia_web.py.
+
+_SW = """// Guarda a página no aparelho: abre sem internet e se atualiza quando há rede.
+const C = "guia-campo";
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(C).then(c => c.addAll(["./", "manifest.webmanifest", "icone-192.png", "icone-512.png"])));
+  self.skipWaiting();
+});
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", e => {
+  const r = e.request;
+  if (r.method !== "GET" || new URL(r.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const c = await caches.open(C), guardado = await c.match(r, {ignoreSearch: true});
+    const rede = fetch(r).then(x => { if (x.ok) c.put(r, x.clone()); return x; });
+    if (!guardado) return rede;
+    // sinal fraco no trecho: espera a rede só 3 s e usa o que está guardado
+    return Promise.race([rede, new Promise(ok => setTimeout(ok, 3000))]).then(x => x && x.ok ? x : guardado, () => guardado);
+  })());
+});
+"""
+
+
+def _icone(n: int) -> bytes:
+    """PNG n×n sem biblioteca: fundo azul com dois trilhos e dormentes brancos."""
+    azul, branco = b"\x1e\x3a\x5f", b"\xff\xff\xff"
+    u = n / 16
+    def cor(x, y):
+        trilho = 5 <= x / u < 6 or 10 <= x / u < 11
+        dormente = 3.5 <= x / u < 12.5 and (y / u) % 3 >= 2 and 2 <= y / u < 14
+        return branco if (trilho and 2 <= y / u < 14) or dormente else azul
+    linhas = b"".join(b"\x00" + b"".join(cor(x, y) for x in range(n)) for y in range(n))
+    def bloco(tipo, dado):
+        return struct.pack(">I", len(dado)) + tipo + dado + struct.pack(">I", zlib.crc32(tipo + dado))
+    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0))
+            + bloco(b"IDAT", zlib.compress(linhas, 9)) + bloco(b"IEND", b""))
+
+
+def arquivos_web() -> dict[str, bytes]:
+    """Arquivos da página https: o programa do guia sem dados + o que a faz abrir offline."""
+    pagina = MODELO.read_text(encoding="utf-8")
+    for de, para in (
+        (MARCA, "window.__DADOS__"),
+        ("<body>", '<body class="sem-dados">'),
+        ('<script>\n"use strict";', '<script type="text/plain" id="prog">\n"use strict";'),
+        ('<meta name="viewport" content="width=device-width, initial-scale=1">',
+         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+         '<meta name="robots" content="noindex">\n<meta name="theme-color" content="#1e3a5f">\n'
+         '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icone-192.png">'),
+        ("</body>", MODELO_WEB.read_text(encoding="utf-8").replace("__FORMATO__", str(FORMATO)) + "</body>"),
+    ):
+        if pagina.count(de) != 1:
+            raise ValueError(f"core/guia_campo_modelo.html: esperava um único {de!r}")
+        pagina = pagina.replace(de, para)
+    manifesto = {"name": "Guia de campo", "short_name": "Guia de campo", "lang": "pt-BR", "start_url": "./",
+                 "scope": "./", "display": "standalone", "background_color": "#f1f5f9", "theme_color": "#1e3a5f",
+                 "icons": [{"src": f"icone-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]}
+    return {
+        "index.html": pagina.encode("utf-8"),
+        "sw.js": _SW.encode("utf-8"),
+        "manifest.webmanifest": json.dumps(manifesto, ensure_ascii=False, indent=1).encode("utf-8"),
+        "icone-192.png": _icone(192), "icone-512.png": _icone(512),
+        ".nojekyll": b"",
+        "README.md": ("# Guia de campo\n\nPágina de apoio para uso em campo. Ela não contém dados: "
+                      "cada pessoa carrega no próprio aparelho o arquivo que recebeu.\n").encode("utf-8"),
+    }
+# endregion

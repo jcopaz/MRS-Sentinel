@@ -28,7 +28,7 @@ from core.eventos_restricao import motivo_legivel
 from core.malhas_dormentes import tabela_malhas
 from core.versao import APP_VERSION
 from core.exportacao import gerar_excel_bytes
-from core.guia_campo import html_guia, montar_guia
+from core.guia_campo import GUIA_WEB_URL, html_guia, montar_guia
 from modules.itirapina.malhas_view import tabela_malhas_ui
 from modules.itirapina.unifilar import fig_unifilar_trecho, lod_da_janela
 
@@ -264,5 +264,6 @@ def render_unifilar(dados: dict, refs: dict, base_id: int, data_base=None) -> No
                   on_click=lambda: st.session_state.update(nav_guia_base=base_id))
     c2.caption("Trecho inteiro km a km num arquivo só (abre no celular, sem internet): restrições, dormentes, "
                "defeitos, inspeção, Top 10 e restrições ANTT — e a aba **Lançar**, em que o técnico registra o "
-               "que encontra e gera o Excel no próprio aparelho.")
+               "que encontra e gera o Excel no próprio aparelho. Para o GPS automático do celular, o técnico "
+               f"abre {GUIA_WEB_URL} no Chrome e carrega lá este arquivo (uma vez por base).")
     _painel(a, b, dados, rA, q, vag)

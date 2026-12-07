@@ -1,0 +1,98 @@
+<!--
+  Parte que só existe na versão https do Guia de campo (core/guia_campo.arquivos_web).
+  A página publicada traz só o programa; os dados do trecho vêm do arquivo do Guia
+  que o técnico escolhe uma vez e ficam guardados neste aparelho (IndexedDB).
+-->
+<style>
+body.sem-dados header,body.sem-dados>.wrap{display:none}
+#carga{max-width:560px;width:calc(100% - 24px);margin:8vh auto 0;background:#fff;border:1px solid var(--linha);border-radius:12px;padding:20px}
+#carga h1{font-size:1.3rem;color:var(--azul);margin-bottom:8px}
+#carga p,#carga ol{color:var(--cinza);margin:8px 0}
+#carga ol{padding-left:22px}
+#carga .bt{width:100%;margin-top:8px}
+#carga-st{display:block;margin-top:10px;min-height:1.4em}
+#carga-st.erro{color:#b91c1c;font-weight:600}
+</style>
+<div id="carga" hidden>
+  <h1>Guia de campo</h1>
+  <p>Este aparelho ainda não tem os dados do trecho.</p>
+  <ol>
+    <li>Tenha no celular o arquivo do Guia de campo que você recebeu (o nome começa com <b>Guia_campo</b>).</li>
+    <li>Toque no botão abaixo e escolha esse arquivo.</li>
+  </ol>
+  <label class="bt">Carregar o arquivo do Guia
+    <input id="carga-arq" type="file" accept=".html,.htm,.json,text/html,application/json" hidden></label>
+  <small id="carga-st" role="status" aria-live="polite"></small>
+  <p><small>Os dados ficam guardados só neste aparelho. Depois de carregar, o guia abre mesmo sem internet.</small></p>
+</div>
+<script>
+(async function () {
+  "use strict";
+  const FORMATO = __FORMATO__, BANCO = "guia-campo", LOJA = "dados", ITEM = "guia";
+  const el = document.getElementById("carga"), st = document.getElementById("carga-st"), arq = document.getElementById("carga-arq");
+  let rodando = false;
+  function abrir() {
+    return new Promise((ok, erro) => {
+      const r = indexedDB.open(BANCO, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(LOJA);
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    });
+  }
+  async function ler() {
+    const db = await abrir();
+    return new Promise((ok, erro) => { const q = db.transaction(LOJA).objectStore(LOJA).get(ITEM); q.onsuccess = () => ok(q.result || null); q.onerror = () => erro(q.error); });
+  }
+  async function gravar(d) {
+    const db = await abrir();
+    return new Promise((ok, erro) => { const t = db.transaction(LOJA, "readwrite"); t.objectStore(LOJA).put(d, ITEM); t.oncomplete = () => ok();
+      t.onerror = t.onabort = () => erro(t.error || new Error("Não consegui guardar os dados neste aparelho (sem espaço?).")); });
+  }
+  // Aceita o HTML do Guia (os dados estão na linha "const D = {...};") ou um .json puro
+  function extrair(txt) {
+    const t = txt.trim(), m = t[0] === "{" ? [0, t] : /^const D = (\{.*\});\s*$/m.exec(txt);
+    if (!m) throw new Error("Este arquivo não é um Guia de campo. Escolha o arquivo que começa com Guia_campo.");
+    let d;
+    try { d = JSON.parse(m[1]); } catch (e) { throw new Error("O arquivo do Guia está incompleto. Baixe de novo e tente outra vez."); }
+    if (!d || !d.meta || !Array.isArray(d.def) || !d.lancar) throw new Error("Este Guia é de uma versão antiga. Peça um arquivo novo.");
+    if (d.meta.formato !== FORMATO) throw new Error(d.meta.formato > FORMATO ?
+      "Este arquivo é mais novo que a página. Feche e abra a página com internet para atualizar." : "Este Guia é de uma versão antiga. Peça um arquivo novo.");
+    return d;
+  }
+  async function receber(arquivo) {
+    try {
+      st.className = ""; st.textContent = "Lendo o arquivo…";
+      await gravar(extrair(await arquivo.text()));
+      location.reload();
+    } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      st.className = "erro"; st.textContent = msg;
+      if (rodando) alert(msg);
+    }
+  }
+  arq.addEventListener("change", () => { if (arq.files[0]) receber(arq.files[0]); arq.value = ""; });
+  window.__GUIA_WEB__ = {trocar: () => arq.click(), receber, extrair};
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  let d = null;
+  try { d = await ler(); } catch (e) { st.className = "erro"; st.textContent = "Este navegador não deixa guardar os dados (aba anônima?). Abra no Chrome normal."; }
+  if (d && d.meta && d.meta.formato === FORMATO) {
+    window.__DADOS__ = d; rodando = true;
+    document.body.classList.remove("sem-dados");
+    const s = document.createElement("script");
+    s.textContent = document.getElementById("prog").textContent;
+    // dados guardados que o programa não consegue abrir: volta para a tela de carga em vez de travar
+    let falhou = false;
+    const aoErro = () => { falhou = true; };
+    window.addEventListener("error", aoErro);
+    document.body.append(s);                       // roda na hora
+    window.removeEventListener("error", aoErro);
+    if (falhou) {
+      rodando = false; document.body.classList.add("sem-dados");
+      st.className = "erro"; st.textContent = "Não consegui abrir os dados guardados. Carregue o arquivo do Guia de novo.";
+      el.hidden = false;
+    }
+  } else {
+    if (d) st.textContent = "Os dados guardados são de uma versão antiga do guia. Carregue um arquivo novo.";
+    el.hidden = false;
+  }
+})();
+</script>
