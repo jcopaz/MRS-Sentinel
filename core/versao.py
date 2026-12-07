@@ -1433,12 +1433,14 @@
 # MINOR -- funcionalidade nova em tela existente.
 
 # 17.16.1 (2026-12-07): Guia de campo — "Enviar" falhava no Android ("o celular
-# não deixou enviar", teste do Julio): o compartilhar do Chrome recusa .xlsx e
-# só avisa na hora do envio. O Enviar passa a mandar as duas planilhas em .csv
-# (…_SAP.csv e …_Sentinel.csv, no formato que o Excel em português abre) + as
-# fotos, e a mensagem de falha mostra o motivo. Se o Chrome recusar por falta de
-# toque recente, aparece "Enviar agora", que compartilha no próprio toque. O
-# "Gerar Excel" segue em .xlsx.
+# não deixou enviar", teste do Julio). Causa provável: o compartilhar do Chrome
+# recusa .xlsx e só avisa na hora do envio (não confirmado no aparelho). O
+# combinado segue valendo — Excel + fotos para o OneDrive: o Enviar tenta o
+# .xlsx; se o Chrome recusar, aparece "Enviar agora" (compartilha no próprio
+# toque); se recusar de novo, é o .xlsx que aquele celular não compartilha, e o
+# toque seguinte manda as duas abas em .csv (…_SAP.csv e …_Sentinel.csv, no
+# formato que o Excel em português abre). O celular lembra e, dali em diante,
+# manda em .csv direto. A mensagem de falha passa a mostrar o motivo.
 # PATCH -- correção pontual.
 
 APP_VERSION = "17.16.1"

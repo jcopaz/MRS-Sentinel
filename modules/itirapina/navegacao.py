@@ -275,5 +275,5 @@ def render_unifilar(dados: dict, refs: dict, base_id: int, data_base=None) -> No
                "defeitos, inspeção, Top 10 e restrições ANTT — e a aba **Lançar**, em que o técnico registra o "
                "que encontra e gera o Excel no próprio aparelho. Para o GPS automático do celular, o técnico "
                f"abre {GUIA_WEB_URL} no Chrome e carrega lá este arquivo (uma vez por base); por lá o botão "
-               "**Enviar** manda as planilhas (.csv) e as fotos para a pasta do OneDrive.")
+               "**Enviar** manda o Excel e as fotos para a pasta do OneDrive.")
     _painel(a, b, dados, rA, q, vag)

@@ -1005,7 +1005,7 @@ function blocoDiagnostico() {
       linha("GPS automático", GPS_DIRETO, GPS_DIRETO ? "disponível (pede permissão no 1º uso)" :
         "indisponível: o Chrome só libera o GPS em página https. Use o campo de colar coordenadas" +
         (WEB ? ` ou abra ${WEB} e carregue este arquivo lá (gere o Excel daqui antes: os lançamentos não passam de um para o outro).` : ".")),
-      linha("Enviar planilhas + fotos", PODE_ENVIAR, PODE_ENVIAR ? "disponível (compartilhar do Android: escolha o OneDrive)" :
+      linha("Enviar Excel + fotos", PODE_ENVIAR, PODE_ENVIAR ? "disponível (compartilhar do Android: escolha o OneDrive)" :
         FOTOS ? "este navegador não compartilha arquivos: use o Gerar Excel" : "só na página https; aqui use o Gerar Excel"),
       linha("Lista de anomalias", L.origem === "notas", L.origem === "notas" ? `${L.cat.length} anomalias das notas do SAP` :
         "lista reserva (glossário) — a consulta às notas falhou ao gerar este Guia"),
@@ -1108,29 +1108,35 @@ function gerarExcel(incluirExportados) {
   aviso(`${p.itens.length} lançamento(s) marcados como exportados: ${p.nome}`);
   return p.nome;
 }
-// O compartilhar do Android recusa .xlsx (só aceita imagem, texto, csv, pdf): o Enviar manda as mesmas
-// abas em .csv, no jeito que o Excel em português abre (ponto e vírgula, número com vírgula).
+// Reserva para o celular cujo compartilhar recusa .xlsx: as mesmas abas em .csv, no jeito que o Excel
+// em português abre (ponto e vírgula, número com vírgula).
 function csv(aba) {
   const c = v => v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") :
     /[";\n\r]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
   return "\uFEFF" + [aba.cab, ...aba.linhas].map(l => l.map(c).join(";")).join("\r\n");
 }
-// Planilhas (.csv) + fotos guardadas, pelo compartilhamento do Android (o técnico escolhe o OneDrive e a pasta).
+// Excel + fotos guardadas, pelo compartilhamento do Android (o técnico escolhe o OneDrive e a pasta).
+// Vai o .xlsx; só se este celular já recusou o .xlsx com o toque na hora é que vão as abas em .csv.
+const SEM_XLSX = "guia.semxlsx";
 async function enviar(incluirExportados) {
   const p = prepararExcel(incluirExportados);
   if (!p) return;
   const rot = {[L.xlsx.sap[0]]: "SAP"};             // nome do arquivo diz para que serve cada planilha
-  const arqs = p.abas.map(a => new File([csv(a)], p.nome.replace(/\.xlsx$/, `_${rot[a.nome] || a.nome}.csv`), {type: "text/csv"}));
-  const nomes = [...new Set(p.itens.flatMap(x => x.fotos || []))];
+  const emCsv = p.abas.map(a => new File([csv(a)], p.nome.replace(/\.xlsx$/, `_${rot[a.nome] || a.nome}.csv`), {type: "text/csv"}));
+  const emExcel = [new File([xlsx(p.abas)], p.nome, {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})];
+  const nomes = [...new Set(p.itens.flatMap(x => x.fotos || []))], fotos = [];
   let semFoto = 0;
   for (const n of nomes) {
     const b = await FOTOS.pegar(n).catch(() => null);
-    if (b) arqs.push(new File([b], n, {type: b.type || "image/jpeg"})); else semFoto++;
+    if (b) fotos.push(new File([b], n, {type: b.type || "image/jpeg"})); else semFoto++;
   }
-  return compartilhar({p, arqs, semFoto}, false);
+  let semExcel = false;
+  try { semExcel = !!localStorage.getItem(SEM_XLSX); } catch (e) {}
+  return compartilhar({p, semFoto, arqs: [...(semExcel ? emCsv : emExcel), ...fotos], reserva: semExcel ? null : [...emCsv, ...fotos]}, false);
 }
 // O Chrome só compartilha logo depois de um toque. Se ele recusar (demorou para juntar as fotos), o envio
-// montado fica em PRONTO e o botão "Enviar agora" compartilha no próprio toque.
+// montado fica em PRONTO e o botão "Enviar agora" compartilha no próprio toque. Recusou de novo, com o
+// toque na hora: é o .xlsx que este celular não compartilha — o próximo "Enviar agora" manda em .csv.
 let PRONTO = null;
 async function compartilhar(envio, deNovo) {
   const {p, arqs, semFoto} = envio;
@@ -1140,6 +1146,11 @@ async function compartilhar(envio, deNovo) {
   catch (e) {
     if (e && e.name === "AbortError") aviso("Envio cancelado. Nada foi marcado.", true);
     else if (!deNovo) { PRONTO = envio; aviso("Está pronto: toque em “Enviar agora” para escolher o OneDrive.", true); }
+    else if (envio.reserva) {
+      try { localStorage.setItem(SEM_XLSX, "1"); } catch (x) {}
+      PRONTO = {p, semFoto, arqs: envio.reserva, reserva: null};
+      aviso("Este celular não aceita mandar o Excel (.xlsx) pelo compartilhar. Toque em “Enviar agora” para mandar as planilhas em .csv, que abrem no Excel.", true);
+    }
     else aviso(`O celular não deixou enviar (${e && e.name ? e.name + ": " : ""}${e && e.message ? e.message : e}). Use o Gerar Excel.`, true);
     if (PRONTO || tinha) desenharLancar();
     return;
