@@ -30,6 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.anomalias_sap import ANOMALIAS_VP_SAP
 from core.analise_trecho import TRECHO_KM, faixas_sb, perfil_trecho, restricoes_trecho, sb_pelo_km
 from core.eventos_restricao import motivo_legivel
 from core.glossarios import GLOSSARIO_DEFEITOS
@@ -50,7 +51,8 @@ FORMATO = 1   # sobe quando o JSON muda de um jeito que a página antiga não l�
 # Famílias de VIA oferecidas no formulário (prefixo do código → família). Mais
 # largo que FAMILIAS_VP de propósito: FX, DA, DP e SU existem nas notas reais.
 FAMILIAS_CAMPO = {
-    "DM": "Dormente", "DO": "Dormente", "DA": "Dormente", "DP": "Dormente", "AM": "AMV", "TR": "Trilho",
+    "DM": "Dormente", "DO": "Dormente", "DA": "Dormente", "DP": "Dormente", "DC": "Dormente", "AM": "AMV",
+    "TR": "Trilho",
     "CS": "Cota Salvaguarda", "LA": "Lastro", "TJ": "Junta", "GE": "Geometria", "FX": "Fixação",
     "SD": "Solda", "GM": "Geral Manutenção", "SU": "Sucata",
 }
@@ -78,22 +80,25 @@ GEOMETRIA = (
 # mais lenta (C.1, 0–15 km/h) → REGRA_PRIORIDADE["c1"]. Dentro do limite não
 # gera lançamento.
 REGRA_PRIORIDADE = {"classe": "2-Alta", "c1": "1-Muito alta"}
-# Valores fixos do modelo do SAP (iguais ao exemplo preenchido) e equipe padrão.
-FIXOS = {"equipe": "INSPEÇÃO RONDA", "grupo_ativo": "OUTROS", "tipo_item": "Item"}
+# Valores fixos da carga do SAP e equipe padrão (decisões do Julio, 08/12/2026):
+# tipo de nota sempre CT (corretiva), atividade YRD (inspeção de ronda), grupo de
+# ativo OUTROS por enquanto.
+FIXOS = {"equipe": "INSPEÇÃO RONDA", "grupo_ativo": "OUTROS", "tipo_nota": "CT", "tipo_atividade": "YRD"}
 
 # Layout do Excel: (coluna, campo do lançamento). Trocar o layout = mexer só
 # aqui. Os campos são os que o HTML monta em `linhaExcel()`; None = vazio.
-# Aba 1 — modelo de carga de notas do SAP ("Modelo SAP.xlsx", 07/12/2026).
-# "ATIVO SAP" (local de instalação) fica vazio: os ativos do trecho ainda não
-# estão cadastrados. SB, linha, equipamento SIV e GPS viajam na OBSERVAÇÃO.
-ABA_SAP = "Planilha1"
+# Aba 1 — carga de dados padrão do SAP ("Carga SAP.xlsx", 08/12/2026). ATIVO e
+# ATIVO SAP ficam vazios por enquanto (os ativos do trecho ainda não estão
+# cadastrados); curva/tangente aparece só no texto da DESCRIÇÃO SAP. TITULO =
+# "KM<km> - <anomalia>". SB, linha, equipamento, GPS e fotos estão na aba 2.
+ABA_SAP = "Carga de Dados Padrão SAP"
 COLUNAS_SAP = (
-    ("ID", None), ("Title", "sigla"), ("EQUIPE", "equipe"), ("INTEGRANTES", "responsavel"),
-    ("MATRÍCULA", "matricula"), ("DATA DE ABERTURA", "data"), ("PÁTIO", "patio"), ("ATIVO", "ativo"),
-    ("ATIVO SAP", None), ("GRUPO ATIVO", "grupo_ativo"), ("KM INÍCIO", "km"), ("KM FIM", "km_fim"),
-    ("DESCRIÇÃO", "descricao"), ("QUANTIDADE ANOMALIA", "quantidade_sap"), ("ANOMALIA", "anomalia"),
-    ("PRIORIDADE", "prioridade_sap"), ("ANEXOS", "fotos"), ("OBSERVAÇÃO", "observacao"),
-    ("Tipo de Item", "tipo_item"),
+    ("ID", None), ("COORDENAÇÃO", "sigla"), ("EQUIPE", "equipe"), ("TIPO DE NOTA", "tipo_nota"),
+    ("TIPO DE ATIVIDADE", "tipo_atividade"), ("INTEGRANTES", "responsavel"), ("MATRÍCULA", "matricula"),
+    ("DATA DE ABERTURA", "data"), ("PÁTIO", "patio"), ("ATIVO", None), ("ATIVO SAP", None),
+    ("GRUPO ATIVO", "grupo_ativo"), ("KM INÍCIO", "km"), ("KM FIM", "km_fim"), ("DESCRIÇÃO", "descricao"),
+    ("QUANTIDADE DA ANOMALIA", "quantidade_sap"), ("ANOMALIA", "anomalia"), ("CÓD ANOMALIA", "codigo"),
+    ("TITULO", "titulo"), ("DESCRIÇÃO SAP", "descricao_sap"), ("PRIORIDADE", "prioridade"),
 )
 # Aba 2 — tudo o que o Sentinel precisa para casar depois com a nota aberta.
 ABA_SENTINEL = "Sentinel"
@@ -114,8 +119,10 @@ def catalogo_anomalias(pares: pd.DataFrame | None) -> list:
     """
     [{c código, d descrição, f família, n notas}] das famílias de via, mais
     usadas primeiro. `pares` = code_codificacao × defeito_legivel × n (notas
-    VP); vazio/None → GLOSSARIO_DEFEITOS (reserva). Fora: códigos que não são
-    de via e os de bitola métrica (o trecho é de bitola larga).
+    VP). A lista oficial do SAP (ANOMALIAS_VP_SAP) entra no fim com os códigos
+    que ainda não apareceram em nota — e é a lista inteira se a consulta às
+    notas falhar. Fora: códigos que não são de via e os de bitola métrica (o
+    trecho é de bitola larga).
     """
     itens = {}
     if _tem(pares):
@@ -123,8 +130,8 @@ def catalogo_anomalias(pares: pd.DataFrame | None) -> list:
             cod, desc = str(r.code_codificacao or "").strip().upper(), str(r.defeito_legivel or "").strip()
             if cod and desc and cod not in itens:       # 1 descrição por código: a mais usada
                 itens[cod] = (desc, int(r.n))
-    if not itens:
-        itens = {c: (d, 0) for c, d in GLOSSARIO_DEFEITOS.items()}
+    for cod, desc in ANOMALIAS_VP_SAP.items():
+        itens.setdefault(cod, (desc, 0))
     for _, _, _, cod in GEOMETRIA:                      # códigos que o formulário de geometria usa
         if cod not in itens and cod in GLOSSARIO_DEFEITOS:
             itens[cod] = (GLOSSARIO_DEFEITOS[cod], 0)

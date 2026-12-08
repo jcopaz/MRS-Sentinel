@@ -71,9 +71,9 @@ def test_html_guia_autocontido():
 
 # ---------------------------------------------------------------- aba "Lançar"
 
-MODELO_SAP = ["ID", "Title", "EQUIPE", "INTEGRANTES", "MATRÍCULA", "DATA DE ABERTURA", "PÁTIO", "ATIVO", "ATIVO SAP",
-              "GRUPO ATIVO", "KM INÍCIO", "KM FIM", "DESCRIÇÃO", "QUANTIDADE ANOMALIA", "ANOMALIA", "PRIORIDADE",
-              "ANEXOS", "OBSERVAÇÃO", "Tipo de Item"]
+MODELO_SAP = ["ID", "COORDENAÇÃO", "EQUIPE", "TIPO DE NOTA", "TIPO DE ATIVIDADE", "INTEGRANTES", "MATRÍCULA",
+              "DATA DE ABERTURA", "PÁTIO", "ATIVO", "ATIVO SAP", "GRUPO ATIVO", "KM INÍCIO", "KM FIM", "DESCRIÇÃO",
+              "QUANTIDADE DA ANOMALIA", "ANOMALIA", "CÓD ANOMALIA", "TITULO", "DESCRIÇÃO SAP", "PRIORIDADE"]
 
 
 def _pares():
@@ -94,12 +94,15 @@ def test_catalogo_anomalias_so_via():
     fam = {c["c"]: c["f"] for c in cat}
     assert fam["FX04"] == "Fixação" and fam["SU01"] == "Sucata" and fam["GE01"] == "Geometria"
     assert {g[3] for g in GEOMETRIA if g[3] in ("GE03", "GE15")} <= set(cod)   # códigos da geometria entram pelo glossário
+    # lista oficial do SAP completa o que ainda não apareceu em nota, depois dos usados
+    assert {"TR06", "LA06", "DC01"} <= set(cod) and cod.index("TR06") > cod.index("SU01")
+    assert not {"SN93", "IN01", "SI01", "V998"} & set(cod)              # da planilha, mas não são de via
 
 
 def test_catalogo_reserva_glossario():
     for vazio in (None, pd.DataFrame()):
         cat = catalogo_anomalias(vazio)
-        assert len(cat) > 20 and all(c["n"] == 0 for c in cat) and any(c["c"] == "DM01" for c in cat)
+        assert len(cat) > 100 and all(c["n"] == 0 for c in cat) and any(c["c"] == "DM01" for c in cat)
 
 
 def test_limites_geometria_por_classe():
@@ -118,13 +121,16 @@ def test_limites_geometria_por_classe():
 
 
 def test_layout_excel_e_payload_lancar():
-    assert [c for c, _ in COLUNAS_SAP] == MODELO_SAP and ABA_SAP == "Planilha1"     # modelo de carga do SAP
-    assert dict(COLUNAS_SAP)["ATIVO SAP"] is None                     # local de instalação fica vazio
+    assert [c for c, _ in COLUNAS_SAP] == MODELO_SAP and ABA_SAP == "Carga de Dados Padrão SAP"
+    sap = dict(COLUNAS_SAP)
+    assert sap["ATIVO SAP"] is None and sap["ATIVO"] is None          # ficam vazios por enquanto
+    assert sap["CÓD ANOMALIA"] == "codigo" and sap["TITULO"] == "titulo" and sap["DESCRIÇÃO SAP"] == "descricao_sap"
     campos = {f for _, f in COLUNAS_SENTINEL}
     assert {"id", "km", "linha", "sb", "siv", "codigo", "prioridade", "lat", "lon", "fotos", "medida_mm"} <= campos
     la = montar_guia(_dados(), _refs(), None, None, "2026-10-26", catalogo=_pares())["lancar"]
     assert la["prioridades"] == list(PRIORIDADES) == ["1-Muito alta", "2-Alta", "3-Média", "4-Baixa"]
-    assert la["xlsx"]["sap"][0] == "Planilha1" and len(la["xlsx"]["sap"][1]) == 19
+    assert la["xlsx"]["sap"][0] == "Carga de Dados Padrão SAP" and len(la["xlsx"]["sap"][1]) == 21
+    assert la["fixos"]["tipo_nota"] == "CT" and la["fixos"]["tipo_atividade"] == "YRD" and la["fixos"]["grupo_ativo"] == "OUTROS"
     assert {g["cod"] for g in la["geo"]} == {"GE01", "GE11", "GE15", "GE08", "GE05", "GE06", "GE09", "GE03"}
     assert la["regra"] == {"classe": "2-Alta", "c1": "1-Muito alta"} and la["nominal"] == 1600
     assert la["origem"] == "notas"

@@ -1453,4 +1453,17 @@
 # da FS não foi conferido no banco.
 # PATCH -- correção pontual.
 
-APP_VERSION = "17.16.2"
+# 17.17.0 (2026-12-08): Guia de campo — o Excel passa a sair no padrão de carga
+# do SAP que o Julio trouxe ("Carga SAP.xlsx", aba "Carga de Dados Padrão SAP",
+# 21 colunas). Decisões dele: TIPO DE NOTA sempre CT; TIPO DE ATIVIDADE YRD;
+# GRUPO ATIVO fixo OUTROS; ATIVO e ATIVO SAP vazios por enquanto; PÁTIO pelas
+# referências do trecho. Novas: CÓD ANOMALIA (código separado da anomalia),
+# TITULO ("KM<km> - <anomalia>") e DESCRIÇÃO SAP (texto montado sozinho com
+# equipe, matrícula, coordenação, grupo, descrição, km, curva/tangente e
+# quantidade). Saem ANEXOS, OBSERVAÇÃO e Tipo de Item (SB, linha, GPS e fotos
+# continuam na aba Sentinel). A lista de anomalias do celular = as das notas
+# em produção + os códigos de via da aba VP que ainda não apareceram em nota
+# (core/anomalias_sap.py; entra a família DC, dormente de concreto).
+# MINOR -- funcionalidade nova em tela existente.
+
+APP_VERSION = "17.17.0"

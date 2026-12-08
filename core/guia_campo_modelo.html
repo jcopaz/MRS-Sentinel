@@ -1008,7 +1008,7 @@ function blocoDiagnostico() {
       linha("Enviar Excel + fotos", PODE_ENVIAR, PODE_ENVIAR ? "disponível (compartilhar do Android: escolha o OneDrive)" :
         FOTOS ? "este navegador não compartilha arquivos: use o Gerar Excel" : "só na página https; aqui use o Gerar Excel"),
       linha("Lista de anomalias", L.origem === "notas", L.origem === "notas" ? `${L.cat.length} anomalias das notas do SAP` :
-        "lista reserva (glossário) — a consulta às notas falhou ao gerar este Guia"),
+        "lista oficial do SAP, sem a ordem das mais usadas — a consulta às notas falhou ao gerar este Guia"),
       h("li", {}, h("b", {}, "Aberto por: "), location.protocol.replace(":", "")),
       h("li", {}, h("b", {}, "Guia: "), `base ${D.meta.base || "—"} · gerado em ${D.meta.gerado} · v${D.meta.versao || "—"}`)),
     window.__GUIA_WEB__ ? h("button", {type: "button", class: "bt claro mini", onclick: window.__GUIA_WEB__.trocar}, "Carregar outro arquivo do Guia") : null);
@@ -1064,15 +1064,20 @@ function xlsx(abas) {         // abas: [{nome, cab, linhas}]
 function linhaExcel(x, exportadoEm) {
   const d = new Date(x.criado), mat = /^\d+$/.test(x.resp.mat) ? Number(x.resp.mat) : x.resp.mat;
   const medida = x.med != null ? `${String(x.med).replace(".", ",")} mm` + (x.lim != null ? ` (limite ${x.lim} mm, classe ${x.classe})` : "") : null;
+  const descricao = [(x.med != null ? `${x.anom.toUpperCase()} ${medida}` : `${x.qtd} ${x.anom.toUpperCase()}`), x.texto].filter(Boolean).join("\n");
+  const kmTxt = String(x.km).replace(".", ","), ativo = x.fam === "AMV" ? "AMV" : x.ativo;
+  const quantidadeSap = x.med != null ? `${String(x.med).replace(".", ",")} mm` : x.qtd;
   return {
+    // textos da carga do SAP, montados sozinhos
+    titulo: `KM${kmTxt} - ${x.anom}`,
+    descricao_sap: `Nota aberta internamente pela equipe ${x.resp.equipe} por ${x.resp.mat || x.resp.nome} em ${x.resp.sigla || "—"} em ${L.fixos.grupo_ativo}. ` +
+      `Descrição: ${descricao.replace(/\s*\n\s*/g, " · ")} KM: ${kmTxt}${ativo ? " ativo de " + ativo : ""}. Unidade (m/unidades): ${quantidadeSap}`,
+    tipo_nota: L.fixos.tipo_nota, tipo_atividade: L.fixos.tipo_atividade,
     id: x.id, data: dataBR(d), data_hora: `${dataBR(d)} ${horaBR(d)}`, responsavel: x.resp.nome, matricula: mat, equipe: x.resp.equipe,
-    sigla: x.resp.sigla, patio: x.patio, ativo: x.fam === "AMV" ? "AMV" : x.ativo, grupo_ativo: L.fixos.grupo_ativo, km: x.km, km_fim: x.kmf == null ? x.km : x.kmf,
-    descricao: [(x.med != null ? `${x.anom.toUpperCase()} ${medida}` : `${x.qtd} ${x.anom.toUpperCase()}`), x.texto].filter(Boolean).join("\n"),
-    quantidade_sap: x.med != null ? `${String(x.med).replace(".", ",")} mm` : x.qtd, quantidade: num(x.qtd), anomalia: x.anom, prioridade: x.prio,
-    prioridade_sap: x.prio.replace("-", " - "), prioridade_sugerida: x.sug, fotos: (x.fotos || []).join("; "),
-    observacao: [`Linha ${x.linha}`, x.sb && `SB ${x.sb}`, x.siv && `SIV ${x.siv}`, `cód. ${x.cod}`,
-      x.lat != null && `GPS ${x.lat}, ${x.lon}` + (x.acc != null ? ` (± ${x.acc} m)` : ""), `lançamento ${x.id}`].filter(Boolean).join(" · "),
-    tipo_item: L.fixos.tipo_item, linha: x.linha, sb: x.sb, siv: x.siv, familia: x.fam, codigo: x.cod, parametro: x.par,
+    sigla: x.resp.sigla, patio: x.patio, ativo: ativo, grupo_ativo: L.fixos.grupo_ativo, km: x.km, km_fim: x.kmf == null ? x.km : x.kmf,
+    descricao: descricao, quantidade_sap: quantidadeSap, quantidade: num(x.qtd), anomalia: x.anom, prioridade: x.prio,
+    prioridade_sugerida: x.sug, fotos: (x.fotos || []).join("; "),
+    linha: x.linha, sb: x.sb, siv: x.siv, familia: x.fam, codigo: x.cod, parametro: x.par,
     medida_mm: x.med, limite_mm: x.lim, classe: x.classe, vma: x.vma, texto: x.texto, lat: x.lat, lon: x.lon, precisao: x.acc,
     base: x.base, exportado_em: exportadoEm,
   };
