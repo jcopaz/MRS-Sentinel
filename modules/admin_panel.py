@@ -259,11 +259,25 @@ def _form_editar_usuario(df_users: pd.DataFrame) -> None:
 
             with st.form("form_editar_user"):
                 nova_matricula = st.text_input("Matrícula", value=row.get("matricula") or "")
-                novo_perfil  = st.selectbox("Perfil", ["usuario", "assistente", "admin"],
-                                            index=["usuario","assistente","admin"].index(row.get("perfil","usuario")))
+                # Valor gravado no banco pode não estar na lista (gerência legada
+                # tipo "MG", nulo/NaN, perfil antigo): entra como opção extra em
+                # vez de derrubar a tela, e não é apagado ao salvar outro campo.
+                perfil_atual = row.get("perfil")
+                perfil_atual = perfil_atual.strip() if isinstance(perfil_atual, str) else ""
+                opcoes_perfil = ["usuario", "assistente", "admin"]
+                if perfil_atual and perfil_atual not in opcoes_perfil:
+                    opcoes_perfil.append(perfil_atual)
+                novo_perfil  = st.selectbox("Perfil", opcoes_perfil,
+                                            index=opcoes_perfil.index(perfil_atual or "usuario"))
+                ger_atual = row.get("gerencia")
+                ger_atual = ger_atual.strip() if isinstance(ger_atual, str) else ""
                 opcoes_gerencia = [""] + LISTA_GERENCIAS
+                if ger_atual.upper() in opcoes_gerencia:
+                    ger_atual = ger_atual.upper()   # "fs" / "FS " -> "FS"
+                if ger_atual not in opcoes_gerencia:
+                    opcoes_gerencia.append(ger_atual)
                 nova_gerencia = st.selectbox("Gerência", opcoes_gerencia,
-                                             index=opcoes_gerencia.index(row.get("gerencia","") or ""))
+                                             index=opcoes_gerencia.index(ger_atual))
                 ativo        = st.checkbox("Usuário ativo", value=bool(row.get("ativo", True)))
 
                 submit_edit = st.form_submit_button("💾 Salvar Alterações", type="primary")

@@ -1443,4 +1443,14 @@
 # manda em .csv direto. A mensagem de falha passa a mostrar o motivo.
 # PATCH -- correção pontual.
 
-APP_VERSION = "17.16.1"
+# 17.16.2 (2026-12-08): Painel Admin → Usuários → "Editar / Desativar" caía com
+# ValueError ao selecionar um usuário (caso real: usuário da FS). O campo
+# Gerência (e o Perfil, mesmo risco) procurava o valor do banco na lista fixa
+# com .index(); valor fora dela — espaço sobrando, minúscula, nulo/NaN ou sigla
+# legada — derrubava a tela. Agora o valor é normalizado (strip + maiúscula) e,
+# se ainda assim não estiver na lista, entra como opção extra em vez de quebrar
+# (e não é apagado ao salvar outro campo). O valor exato gravado para o usuário
+# da FS não foi conferido no banco.
+# PATCH -- correção pontual.
+
+APP_VERSION = "17.16.2"
